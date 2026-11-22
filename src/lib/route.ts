@@ -5,8 +5,8 @@ export interface Route {
   category: Category;
   page: number;
   time: TimeRange;
-  // Only show shopping results that look like they ship from the EU. It has no effect on other categories.
-  eu: boolean;
+  // Only show shopping results that look like they ship from there. It has no effect on other categories.
+  ships: Ships;
 }
 
 export const CATEGORIES: { id: Category; label: string }[] = [
@@ -14,6 +14,14 @@ export const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'images', label: 'Images' },
   { id: 'news', label: 'News' },
   { id: 'shopping', label: 'Shopping' },
+];
+
+export type Ships = 'any' | 'eu' | 'hu';
+
+export const SHIPS: { id: Ships; label: string }[] = [
+  { id: 'any', label: 'Anywhere' },
+  { id: 'eu', label: 'The EU' },
+  { id: 'hu', label: 'Hungary' },
 ];
 
 export const TIME_RANGES: { id: TimeRange; label: string }[] = [
@@ -46,7 +54,11 @@ export function readRoute(search: string): Route {
     category,
     page: Number.isInteger(page) && page > 0 ? page : 1,
     time: TIME_RANGES.find((t) => t.id === time)?.id ?? 'any',
-    eu: category === 'shopping' && params.get('eu') === '1',
+    // eu=1 is how the EU filter was first written.
+    ships:
+      category !== 'shopping'
+        ? 'any'
+        : (SHIPS.find((s) => s.id === params.get('ships'))?.id ?? (params.get('eu') === '1' ? 'eu' : 'any')),
   };
 }
 
@@ -56,7 +68,7 @@ export function hrefFor(route: Route): string {
   if (route.category !== 'general') params.set('category', route.category);
   if (route.time !== 'any') params.set('time', route.time);
   if (route.page > 1) params.set('page', String(route.page));
-  if (route.eu && route.category === 'shopping') params.set('eu', '1');
+  if (route.ships !== 'any' && route.category === 'shopping') params.set('ships', route.ships);
   const query = params.toString();
   return query ? `/?${query}` : '/';
 }

@@ -7,7 +7,7 @@ A single-page search frontend for a private [SearXNG](https://docs.searxng.org/)
 ## What it does
 
 - General, Images and News searches, with time ranges, paging, completions, answers, infoboxes and related searches.
-- A Shopping tab, with a "Ships from the EU" filter. No engine says where a parcel ships from, so the filter guesses: the country an engine gives for an item (eBay does), else the shop's address (EU country domains and .eu, plus a list of EU-based shops on other domains, in [src/lib/eu-shops.ts](src/lib/eu-shops.ts)). When no shopping engine answers, the tab shows web results for the search plus "buy".
+- A Shopping tab, with a "Ships from" filter for the EU or Hungary. No engine says where a parcel ships from, so the filter guesses: the country an engine gives for an item (eBay does), else the shop's address (EU country domains and .eu, plus a list of EU-based shops on other domains, in [src/lib/eu-shops.ts](src/lib/eu-shops.ts); .hu for Hungary). When no shopping engine answers, the tab shows web results for the search plus "buy".
 - A currency converter above the results for searches like `25 gbp to huf`, `€50 in usd` or `100 dollars to forint`, using the European Central Bank's daily reference rates from [Frankfurter](https://frankfurter.dev).
 - An image viewer with zoom, and Save and Copy for the full image.
 - AI summaries with numbered citations and up to four follow-up questions. When a search is a question the results don't answer, such as "does the XPS 13 have soldered RAM", the summary runs one more search of its own; each follow-up can too. Hovering a citation previews the cited page; on a touch screen the first tap opens the preview and the second follows the link.

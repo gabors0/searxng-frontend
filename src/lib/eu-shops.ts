@@ -1,11 +1,12 @@
-// Guesses whether a shopping result ships from the EU. No engine says where a shop's warehouse is, so this reads
+// Guesses whether a shopping result ships from the EU, and from Hungary in particular. No engine says where a shop's warehouse is, so this reads
 // what there is: the country some engines (eBay) give for an item, else the shop's web address. An EU domain
 // doesn't promise an EU warehouse; marketplaces like amazon.de also carry sellers who ship from elsewhere.
 
 export type EuReason = 'country' | 'shop' | 'domain';
 
-export interface EuGuess {
+export interface OriginGuess {
   eu: boolean;
+  hu: boolean;
   reason: EuReason;
 }
 
@@ -45,6 +46,8 @@ const EU_COUNTRIES = [
   'spanien', 'espagne', 'spanyolország', 'sweden', 'schweden', 'suède', 'svédország',
 ];
 
+const HUNGARY = ['hungary', 'ungarn', 'hongrie', 'magyarország'];
+
 const NON_EU_COUNTRIES = [
   'china', 'chine', 'kína', 'hong kong', 'taiwan', 'japan', 'japon', 'korea', 'united states', 'usa',
   'vereinigte staaten', 'états-unis', 'egyesült államok', 'united kingdom', 'great britain', 'uk',
@@ -62,7 +65,7 @@ function onDomain(host: string, domains: readonly string[]): boolean {
   return domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
 }
 
-export function guessEu(result: { url: string; source_country?: string }): EuGuess | null {
+export function guessOrigin(result: { url: string; source_country?: string }): OriginGuess | null {
   let host: string;
   try {
     host = new URL(result.url).hostname.toLowerCase().replace(/\.$/, '');
@@ -73,11 +76,19 @@ export function guessEu(result: { url: string; source_country?: string }): EuGue
 
   const country = result.source_country?.toLowerCase();
   if (country) {
-    if (mentions(country, EU_COUNTRIES)) return { eu: true, reason: 'country' };
-    if (mentions(country, NON_EU_COUNTRIES)) return { eu: false, reason: 'country' };
+    if (mentions(country, EU_COUNTRIES)) return { eu: true, hu: mentions(country, HUNGARY), reason: 'country' };
+    if (mentions(country, NON_EU_COUNTRIES)) return { eu: false, hu: false, reason: 'country' };
   }
-  if (onDomain(host, NON_EU_SHOPS)) return { eu: false, reason: 'shop' };
-  if (onDomain(host, EU_SHOPS)) return { eu: true, reason: 'shop' };
+  if (onDomain(host, NON_EU_SHOPS)) return { eu: false, hu: false, reason: 'shop' };
+  // These ship to Hungary, but from warehouses elsewhere in the EU.
+  if (onDomain(host, EU_SHOPS)) return { eu: true, hu: false, reason: 'shop' };
   // The last label covers second-level forms like .com.pl too.
-  return { eu: EU_TLDS.has(host.slice(host.lastIndexOf('.') + 1)), reason: 'domain' };
+  const tld = host.slice(host.lastIndexOf('.') + 1);
+  return { eu: EU_TLDS.has(tld), hu: tld === 'hu', reason: 'domain' };
+}
+
+// Whether a result passes the Ships from filter.
+export function shipsFrom(result: { url: string; source_country?: string }, region: 'any' | 'eu' | 'hu'): boolean {
+  if (region === 'any') return true;
+  return guessOrigin(result)?.[region] ?? false;
 }

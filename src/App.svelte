@@ -9,7 +9,7 @@
   import CurrencyCard from './lib/CurrencyCard.svelte';
   import { chosenEngines } from './lib/engines.svelte';
   import EnginesPage from './lib/EnginesPage.svelte';
-  import { guessEu } from './lib/eu-shops';
+  import { shipsFrom } from './lib/eu-shops';
   import ImageGrid from './lib/ImageGrid.svelte';
   import InfoTip from './lib/InfoTip.svelte';
   import InfoboxCard from './lib/InfoboxCard.svelte';
@@ -23,7 +23,7 @@
   import SectionTitle from './lib/SectionTitle.svelte';
   import Spinner from './lib/Spinner.svelte';
   import ThemeSetting from './lib/ThemeSetting.svelte';
-  import { CATEGORIES, hrefFor, readRoute, searchText, TIME_RANGES, wantsSummary, type Route } from './lib/route';
+  import { CATEGORIES, hrefFor, readRoute, searchText, SHIPS, TIME_RANGES, wantsSummary, type Route } from './lib/route';
   import { search, type SearchResponse } from './lib/searxng';
   import { cachedSummary, summaryVariant } from './lib/summary-cache';
   import { underline } from './lib/underline';
@@ -63,8 +63,8 @@
     view === 'search' && route.category === 'general' && route.page === 1 ? parseConversion(searchText(route.q)) : null,
   );
 
-  // The EU filter only changes which results are shown, so switching it doesn't search again.
-  const searchKey = $derived(hrefFor({ ...route, eu: false }));
+  // The shipping filter only changes which results are shown, so switching it doesn't search again.
+  const searchKey = $derived(hrefFor({ ...route, ships: 'any' }));
 
   $effect(() => {
     searchKey;
@@ -266,16 +266,16 @@
             <span id="ships-label" class="whitespace-nowrap">Ships from</span>
             <InfoTip
               id="ships-info"
-              text="The EU is guessed from the country an engine gives for an item (eBay does), else from the shop's address: EU country domains and .eu, plus a list of EU-based shops. It can't see where a parcel is actually sent from."
+              text="Guessed from the country an engine gives for an item (eBay does), else from the shop's address. The EU means EU country domains and .eu, plus a list of EU-based shops; Hungary means .hu. It can't see where a parcel is actually sent from."
             />
           </span>
-          <nav class="slide-underline relative flex gap-x-4" aria-labelledby="ships-label" use:underline={route.eu}>
-            {#each [{ eu: false, label: 'Anywhere' }, { eu: true, label: 'The EU' }] as option (option.label)}
-              {@const next = { ...route, eu: option.eu }}
+          <nav class="slide-underline relative flex gap-x-4" aria-labelledby="ships-label" use:underline={route.ships}>
+            {#each SHIPS as option (option.id)}
+              {@const next = { ...route, ships: option.id }}
               <a
                 class="border-b-2 border-transparent px-[0.1rem] text-muted no-underline hover:text-text aria-[current=true]:font-semibold aria-[current=true]:text-text"
                 href={hrefFor(next)}
-                aria-current={route.eu === option.eu ? 'true' : undefined}
+                aria-current={route.ships === option.id ? 'true' : undefined}
                 onclick={(event) => follow(event, next)}>{option.label}</a
               >
             {/each}
@@ -291,7 +291,7 @@
       </div>
     {/if}
     {#if view === 'engines'}
-      <EnginesPage onback={(event) => follow(event, { q: '', category: 'general', page: 1, time: 'any', eu: false })} />
+      <EnginesPage onback={(event) => follow(event, { q: '', category: 'general', page: 1, time: 'any', ships: 'any' })} />
     {:else if !route.q}
       <div class="flex flex-col gap-3">
         <ThemeSetting />
@@ -316,8 +316,8 @@
     {:else if shown}
       {@const { response } = shown}
       {@const isImages = shown.route.category === 'images'}
-      {@const euOnly = shown.route.category === 'shopping' && route.eu}
-      {@const visible = euOnly ? response.results.filter((result) => guessEu(result)?.eu) : response.results}
+      {@const ships = shown.route.category === 'shopping' ? route.ships : 'any'}
+      {@const visible = response.results.filter((result) => shipsFrom(result, ships))}
       <!-- The converter replaces SearXNG's own one-line conversion. -->
       {@const answers = conversion ? response.answers.filter((answer) => answer.engine !== 'currency') : response.answers}
       <!-- Each response is drawn afresh, so its results rise in even when they match the last ones. -->
@@ -359,11 +359,11 @@
             <ImageGrid results={response.results} />
           {:else if visible.length === 0}
             <p class="mb-4">
-              None of the {response.results.length} results on this page look like they ship from the EU.
-              <button type="button" onclick={() => navigate({ ...route, eu: false })}>Show all</button>
+              None of the {response.results.length} results on this page look like they ship from {ships === 'hu' ? 'Hungary' : 'the EU'}.
+              <button type="button" onclick={() => navigate({ ...route, ships: 'any' })}>Show all</button>
             </p>
           {:else}
-            {#if euOnly}
+            {#if ships !== 'any'}
               <p class="mb-1 text-sm text-muted">Showing {visible.length} of {response.results.length} results on this page.</p>
             {/if}
             <ResultList results={visible} />
@@ -408,8 +408,8 @@
       {/if}
 
       {#if shown.route.page > 1 || response.results.length}
-        {@const previous = { ...shown.route, eu: route.eu, page: shown.route.page - 1 }}
-        {@const following = { ...shown.route, eu: route.eu, page: shown.route.page + 1 }}
+        {@const previous = { ...shown.route, ships: route.ships, page: shown.route.page - 1 }}
+        {@const following = { ...shown.route, ships: route.ships, page: shown.route.page + 1 }}
         <!-- The header's line and arrows again: the current page sits on the rule like a tab, unavailable steps stay gray. -->
         <nav class="mt-8 flex min-h-11 gap-3 border-b border-line-strong" aria-label="Pages">
           {#if shown.route.page > 1}

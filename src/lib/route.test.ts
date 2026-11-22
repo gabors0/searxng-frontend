@@ -3,7 +3,7 @@ import { hrefFor, readRoute, searchText, wantsSummary, type Route } from './rout
 
 describe('readRoute', () => {
   it('falls back to the defaults for an empty query string', () => {
-    expect(readRoute('')).toEqual({ q: '', category: 'general', page: 1, time: 'any', eu: false });
+    expect(readRoute('')).toEqual({ q: '', category: 'general', page: 1, time: 'any', ships: 'any' });
   });
 
   it('reads every part of the address', () => {
@@ -12,7 +12,7 @@ describe('readRoute', () => {
       category: 'images',
       page: 3,
       time: 'week',
-      eu: false,
+      ships: 'any',
     });
   });
 
@@ -23,7 +23,7 @@ describe('readRoute', () => {
         category: 'general',
         page: 1,
         time: 'any',
-        eu: false,
+        ships: 'any',
       });
     }
   });
@@ -31,21 +31,26 @@ describe('readRoute', () => {
 
 describe('hrefFor', () => {
   it('leaves the defaults out of the address', () => {
-    expect(hrefFor({ q: '', category: 'general', page: 1, time: 'any', eu: false })).toBe('/');
-    expect(hrefFor({ q: 'cats', category: 'general', page: 1, time: 'any', eu: false })).toBe('/?q=cats');
+    expect(hrefFor({ q: '', category: 'general', page: 1, time: 'any', ships: 'any' })).toBe('/');
+    expect(hrefFor({ q: 'cats', category: 'general', page: 1, time: 'any', ships: 'any' })).toBe('/?q=cats');
   });
 
   it('round-trips through readRoute', () => {
-    const route: Route = { q: '- a&b=c ?', category: 'news', page: 4, time: 'month', eu: false };
+    const route: Route = { q: '- a&b=c ?', category: 'news', page: 4, time: 'month', ships: 'any' };
     expect(readRoute(hrefFor(route).slice(1))).toEqual(route);
-    const shopping: Route = { q: 'boots', category: 'shopping', page: 2, time: 'any', eu: true };
-    expect(hrefFor(shopping)).toBe('/?q=boots&category=shopping&page=2&eu=1');
+    const shopping: Route = { q: 'boots', category: 'shopping', page: 2, time: 'any', ships: 'hu' };
+    expect(hrefFor(shopping)).toBe('/?q=boots&category=shopping&page=2&ships=hu');
     expect(readRoute(hrefFor(shopping).slice(1))).toEqual(shopping);
   });
 
-  it('keeps the EU filter to shopping', () => {
-    expect(hrefFor({ q: 'boots', category: 'general', page: 1, time: 'any', eu: true })).toBe('/?q=boots');
-    expect(readRoute('?q=boots&eu=1').eu).toBe(false);
+  it('keeps the shipping filter to shopping', () => {
+    expect(hrefFor({ q: 'boots', category: 'general', page: 1, time: 'any', ships: 'eu' })).toBe('/?q=boots');
+    expect(readRoute('?q=boots&ships=eu').ships).toBe('any');
+    expect(readRoute('?q=boots&category=shopping&ships=mars').ships).toBe('any');
+  });
+
+  it('reads the old EU filter address', () => {
+    expect(readRoute('?q=boots&category=shopping&eu=1').ships).toBe('eu');
   });
 });
 
