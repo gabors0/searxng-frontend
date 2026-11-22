@@ -7,6 +7,8 @@ A single-page search frontend for a private [SearXNG](https://docs.searxng.org/)
 ## What it does
 
 - General, Images and News searches, with time ranges, paging, completions, answers, infoboxes and related searches.
+- A Shopping tab, with a "Ships from the EU" filter. No engine says where a parcel ships from, so the filter guesses: the country an engine gives for an item (eBay does), else the shop's address (EU country domains and .eu, plus a list of EU-based shops on other domains, in [src/lib/eu-shops.ts](src/lib/eu-shops.ts)). When no shopping engine answers, the tab shows web results for the search plus "buy".
+- A currency converter above the results for searches like `25 gbp to huf`, `€50 in usd` or `100 dollars to forint`, using the European Central Bank's daily reference rates from [Frankfurter](https://frankfurter.dev).
 - An image viewer with zoom, and Save and Copy for the full image.
 - AI summaries with numbered citations and up to four follow-up questions. When a search is a question the results don't answer, such as "does the XPS 13 have soldered RAM", the summary runs one more search of its own; each follow-up can too. Hovering a citation previews the cited page; on a touch screen the first tap opens the preview and the second follows the link.
 - Settings for theme, logo, safe search, language and the engines each category uses. They are kept in the browser's localStorage, as are summaries (for 24 hours, and only while AI summary is On).
@@ -22,6 +24,7 @@ The production image is Caddy serving the built app, with a small Go image proxy
 | `/api/*` | SearXNG, at `core:$SEARXNG_PORT` |
 | `/ai/summary` | OpenRouter's chat completions, with the API key added on the server |
 | `/img` | The image proxy in [imgproxy/main.go](imgproxy/main.go), which only fetches public addresses |
+| `/fx/v1/latest` | Frankfurter's exchange rates, at `api.frankfurter.dev` |
 | everything else | The static app |
 
 Caddy listens on port 80 without TLS or access logs. It is meant to sit behind something that terminates TLS and signs users in; the error messages assume Cloudflare Access.
@@ -30,7 +33,7 @@ The compose file that runs this image next to SearXNG is not part of this reposi
 
 ## Requirements
 
-- A SearXNG instance with the `json` format enabled under `search.formats` in its `settings.yml`.
+- A SearXNG instance with the `json` format enabled under `search.formats` in its `settings.yml`. The Shopping tab needs engines in its `shopping` category, such as `ebay` (off by default); without them it falls back to web results.
 - Node, for the frontend. The Dockerfile builds with Node 26.
 - Go, for the image proxy. Without it the dev server still runs, but Save and Copy fall back.
 
@@ -48,6 +51,7 @@ The dev server proxies to services on this machine, set in [vite.config.ts](vite
 | `/api` | SearXNG on `127.0.0.1:8083` |
 | `/ai` | The running production container on `127.0.0.1:8084`, which holds the OpenRouter key |
 | `/img` | The image proxy on `127.0.0.1:8085`, which the dev server builds and starts itself |
+| `/fx` | Frankfurter, directly |
 
 Search works with only SearXNG running. AI summaries need the container as well.
 
@@ -78,4 +82,5 @@ The address `search.gs0.me` is written into [public/opensearch.xml](public/opens
 
 - Queries stay out of access logs, and pages send no referrer.
 - Result thumbnails and site icons load straight from their hosts, so those hosts see your IP address. Save and Copy go through the image proxy instead.
+- A currency conversion asks Frankfurter for the source currency's rates, through this server, so Frankfurter sees neither the query nor your IP address.
 - An AI summary sends the query and the top eight result titles, addresses and snippets to OpenRouter. Nothing is sent while AI summary is Off, unless a search starts with `-`.

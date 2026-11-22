@@ -3,7 +3,7 @@ import { hrefFor, readRoute, searchText, wantsSummary, type Route } from './rout
 
 describe('readRoute', () => {
   it('falls back to the defaults for an empty query string', () => {
-    expect(readRoute('')).toEqual({ q: '', category: 'general', page: 1, time: 'any' });
+    expect(readRoute('')).toEqual({ q: '', category: 'general', page: 1, time: 'any', eu: false });
   });
 
   it('reads every part of the address', () => {
@@ -12,6 +12,7 @@ describe('readRoute', () => {
       category: 'images',
       page: 3,
       time: 'week',
+      eu: false,
     });
   });
 
@@ -22,6 +23,7 @@ describe('readRoute', () => {
         category: 'general',
         page: 1,
         time: 'any',
+        eu: false,
       });
     }
   });
@@ -29,13 +31,21 @@ describe('readRoute', () => {
 
 describe('hrefFor', () => {
   it('leaves the defaults out of the address', () => {
-    expect(hrefFor({ q: '', category: 'general', page: 1, time: 'any' })).toBe('/');
-    expect(hrefFor({ q: 'cats', category: 'general', page: 1, time: 'any' })).toBe('/?q=cats');
+    expect(hrefFor({ q: '', category: 'general', page: 1, time: 'any', eu: false })).toBe('/');
+    expect(hrefFor({ q: 'cats', category: 'general', page: 1, time: 'any', eu: false })).toBe('/?q=cats');
   });
 
   it('round-trips through readRoute', () => {
-    const route: Route = { q: '- a&b=c ?', category: 'news', page: 4, time: 'month' };
+    const route: Route = { q: '- a&b=c ?', category: 'news', page: 4, time: 'month', eu: false };
     expect(readRoute(hrefFor(route).slice(1))).toEqual(route);
+    const shopping: Route = { q: 'boots', category: 'shopping', page: 2, time: 'any', eu: true };
+    expect(hrefFor(shopping)).toBe('/?q=boots&category=shopping&page=2&eu=1');
+    expect(readRoute(hrefFor(shopping).slice(1))).toEqual(shopping);
+  });
+
+  it('keeps the EU filter to shopping', () => {
+    expect(hrefFor({ q: 'boots', category: 'general', page: 1, time: 'any', eu: true })).toBe('/?q=boots');
+    expect(readRoute('?q=boots&eu=1').eu).toBe(false);
   });
 });
 

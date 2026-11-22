@@ -1,13 +1,17 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import logoBlack from './assets/logo-black.svg';
   import logoWhite from './assets/logo-white.svg';
   import { aiSummary } from './lib/ai-summary.svelte';
   import AiSummary from './lib/AiSummary.svelte';
   import AiToggle from './lib/AiToggle.svelte';
+  import { parseConversion } from './lib/currency';
+  import CurrencyCard from './lib/CurrencyCard.svelte';
   import { chosenEngines } from './lib/engines.svelte';
   import EnginesPage from './lib/EnginesPage.svelte';
+  import { guessEu } from './lib/eu-shops';
   import ImageGrid from './lib/ImageGrid.svelte';
+  import InfoTip from './lib/InfoTip.svelte';
   import InfoboxCard from './lib/InfoboxCard.svelte';
   import { logo } from './lib/logo.svelte';
   import LogoClock from './lib/LogoClock.svelte';
@@ -31,7 +35,8 @@
   let view = $state<'search' | 'engines'>(location.pathname === '/engines' ? 'engines' : 'search');
   // The category travels with the response so the layout only switches once it arrives.
   // variant names the search settings the response was made with, which saved summaries are filed under.
-  let shown = $state.raw<{ route: Route; response: SearchResponse; variant: string } | null>(null);
+  // fallback is the web search that stood in for a shopping search no engine answered.
+  let shown = $state.raw<{ route: Route; response: SearchResponse; variant: string; fallback?: string } | null>(null);
   let error = $state<string | null>(null);
   let loading = $state(false);
   let attempt = $state(0);
@@ -53,13 +58,23 @@
         cachedSummary(searchText(route.q), shown?.variant ?? '') !== undefined),
   );
 
+  // A conversion like "25 gbp to huf" gets a converter above the results, whatever the engines return.
+  const conversion = $derived(
+    view === 'search' && route.category === 'general' && route.page === 1 ? parseConversion(searchText(route.q)) : null,
+  );
+
+  // The EU filter only changes which results are shown, so switching it doesn't search again.
+  const searchKey = $derived(hrefFor({ ...route, eu: false }));
+
   $effect(() => {
-    const current = route;
+    searchKey;
+    const current = untrack(() => route);
     const prefs = {
       safesearch: searchPrefs.safesearch,
       language: searchPrefs.language,
       engines: chosenEngines[current.category]?.slice(),
     };
+    const generalEngines = chosenEngines.general?.slice();
     const onEngines = view === 'engines';
     attempt;
     document.title = onEngines ? 'Engines - Search' : current.q ? `${current.q} - Search` : 'Search';
@@ -73,9 +88,19 @@
 
     const controller = new AbortController();
     loading = true;
-    search({ ...current, q: searchText(current.q) }, prefs, controller.signal).then(
-      (response) => {
-        shown = { route: current, response, variant: summaryVariant(prefs) };
+    const q = searchText(current.q);
+    async function load(): Promise<{ response: SearchResponse; fallback?: string }> {
+      const response = await search({ ...current, q }, prefs, controller.signal);
+      if (current.category !== 'shopping' || response.results.length) return { response };
+      // Most SearXNG setups have few shopping engines, often none, so an empty page falls back to the web,
+      // asked in a way that brings up shops.
+      const fallback = `${q} buy`;
+      const general = { ...prefs, engines: generalEngines };
+      return { response: await search({ ...current, q: fallback, category: 'general' }, general, controller.signal), fallback };
+    }
+    load().then(
+      ({ response, fallback }) => {
+        shown = { route: current, response, variant: summaryVariant(prefs), fallback };
         loading = false;
       },
       (failure: Error) => {
@@ -235,9 +260,38 @@
           >
         {/each}
       </nav>
+      {#if route.category === 'shopping'}
+        <div class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm/normal text-muted">
+          <span class="flex flex-none items-baseline gap-[0.1rem]">
+            <span id="ships-label" class="whitespace-nowrap">Ships from</span>
+            <InfoTip
+              id="ships-info"
+              text="The EU is guessed from the country an engine gives for an item (eBay does), else from the shop's address: EU country domains and .eu, plus a list of EU-based shops. It can't see where a parcel is actually sent from."
+            />
+          </span>
+          <nav class="slide-underline relative flex gap-x-4" aria-labelledby="ships-label" use:underline={route.eu}>
+            {#each [{ eu: false, label: 'Anywhere' }, { eu: true, label: 'The EU' }] as option (option.label)}
+              {@const next = { ...route, eu: option.eu }}
+              <a
+                class="border-b-2 border-transparent px-[0.1rem] text-muted no-underline hover:text-text aria-[current=true]:font-semibold aria-[current=true]:text-text"
+                href={hrefFor(next)}
+                aria-current={route.eu === option.eu ? 'true' : undefined}
+                onclick={(event) => follow(event, next)}>{option.label}</a
+              >
+            {/each}
+          </nav>
+        </div>
+      {/if}
+    {/if}
+    {#if conversion}
+      <div class="max-w-184">
+        {#key `${conversion.amount} ${conversion.from} ${conversion.to}`}
+          <CurrencyCard {conversion} />
+        {/key}
+      </div>
     {/if}
     {#if view === 'engines'}
-      <EnginesPage onback={(event) => follow(event, { q: '', category: 'general', page: 1, time: 'any' })} />
+      <EnginesPage onback={(event) => follow(event, { q: '', category: 'general', page: 1, time: 'any', eu: false })} />
     {:else if !route.q}
       <div class="flex flex-col gap-3">
         <ThemeSetting />
@@ -262,6 +316,10 @@
     {:else if shown}
       {@const { response } = shown}
       {@const isImages = shown.route.category === 'images'}
+      {@const euOnly = shown.route.category === 'shopping' && route.eu}
+      {@const visible = euOnly ? response.results.filter((result) => guessEu(result)?.eu) : response.results}
+      <!-- The converter replaces SearXNG's own one-line conversion. -->
+      {@const answers = conversion ? response.answers.filter((answer) => answer.engine !== 'currency') : response.answers}
       <!-- Each response is drawn afresh, so its results rise in even when they match the last ones. -->
       {#key response}
 
@@ -279,7 +337,7 @@
         class="grid gap-6 min-[66rem]:has-[aside]:grid-cols-[minmax(0,46rem)_minmax(0,22rem)] min-[66rem]:has-[aside]:justify-between"
       >
         <div class={['min-w-0', !isImages && 'max-w-184']}>
-          {#each response.answers as answer}
+          {#each answers as answer}
             <section class="appear mb-8" aria-label="Answer">
               <SectionTitle title="Answer">
                 {#snippet aside()}<span class="truncate">{answer.engine}</span>{/snippet}
@@ -288,14 +346,27 @@
             </section>
           {/each}
 
+          {#if shown.fallback}
+            <p class="mb-3 text-sm text-muted">
+              No shopping engines answered, so these are web results for “{shown.fallback}”.
+            </p>
+          {/if}
           {#if response.results.length === 0}
             <p class="mb-4">
               {shown.route.page > 1 ? 'No more results' : 'No results'} for “{response.query}”.
             </p>
           {:else if isImages}
             <ImageGrid results={response.results} />
+          {:else if visible.length === 0}
+            <p class="mb-4">
+              None of the {response.results.length} results on this page look like they ship from the EU.
+              <button type="button" onclick={() => navigate({ ...route, eu: false })}>Show all</button>
+            </p>
           {:else}
-            <ResultList results={response.results} />
+            {#if euOnly}
+              <p class="mb-1 text-sm text-muted">Showing {visible.length} of {response.results.length} results on this page.</p>
+            {/if}
+            <ResultList results={visible} />
           {/if}
         </div>
 
@@ -337,8 +408,8 @@
       {/if}
 
       {#if shown.route.page > 1 || response.results.length}
-        {@const previous = { ...shown.route, page: shown.route.page - 1 }}
-        {@const following = { ...shown.route, page: shown.route.page + 1 }}
+        {@const previous = { ...shown.route, eu: route.eu, page: shown.route.page - 1 }}
+        {@const following = { ...shown.route, eu: route.eu, page: shown.route.page + 1 }}
         <!-- The header's line and arrows again: the current page sits on the rule like a tab, unavailable steps stay gray. -->
         <nav class="mt-8 flex min-h-11 gap-3 border-b border-line-strong" aria-label="Pages">
           {#if shown.route.page > 1}

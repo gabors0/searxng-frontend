@@ -3,7 +3,7 @@
 // corrections and suggestions were empty in every capture; their types come from
 // get_json_response in searx/webutils.py at the same commit.
 
-export type Category = 'general' | 'images' | 'news';
+export type Category = 'general' | 'images' | 'news' | 'shopping';
 export type TimeRange = 'any' | 'day' | 'week' | 'month' | 'year';
 
 export interface SearchResult {
@@ -21,6 +21,10 @@ export interface SearchResult {
   thumbnail_src?: string;
   resolution?: string;
   source?: string;
+  // Only on product results, from engines like eBay (searx/engines/ebay.py). Free text in the shop's language.
+  price?: string;
+  shipping?: string;
+  source_country?: string;
 }
 
 export interface Answer {

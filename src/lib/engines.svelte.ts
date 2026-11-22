@@ -10,7 +10,7 @@ function read(): Chosen {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     const chosen: Chosen = {};
-    for (const category of ['general', 'images', 'news'] as const) {
+    for (const category of ['general', 'images', 'news', 'shopping'] as const) {
       const names = saved?.[category];
       if (Array.isArray(names) && names.length && names.every((name) => typeof name === 'string')) {
         chosen[category] = names;

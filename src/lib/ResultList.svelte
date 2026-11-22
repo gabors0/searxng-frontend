@@ -71,6 +71,13 @@
         {#if result.content}
           <p class="mt-[0.3rem] wrap-anywhere">{result.content}</p>
         {/if}
+        {#if result.price || result.shipping || result.source_country}
+          <p class="mt-[0.3rem] flex flex-wrap items-baseline gap-x-3 wrap-anywhere">
+            {#if result.price}<span class="font-semibold">{result.price}</span>{/if}
+            {#if result.shipping}<span class="text-[0.85rem] text-muted">{result.shipping}</span>{/if}
+            {#if result.source_country}<span class="text-[0.85rem] text-muted">{result.source_country}</span>{/if}
+          </p>
+        {/if}
         <p class="mt-[0.3rem] text-[0.8rem] wrap-anywhere text-muted">
           {[detail, result.engines.length ? result.engines.join(', ') : result.engine].filter(Boolean).join(' · ')}
         </p>

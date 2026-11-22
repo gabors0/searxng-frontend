@@ -68,6 +68,29 @@
 		}
 	}
 
+	# Exchange rates for the currency converter: the European Central Bank's reference rates, served by Frankfurter.
+	# Only the latest rates are passed on, and like the summary none of the browser's headers go with them.
+	handle_path /fx/* {
+		@notGet not method GET
+		respond @notGet 405
+
+		@crossSite not header Sec-Fetch-Site same-origin
+		respond @crossSite 403
+
+		@other not path /v1/latest
+		respond @other 404
+
+		reverse_proxy https://api.frankfurter.dev {
+			header_up -*
+			header_up Host api.frankfurter.dev
+			header_up Accept application/json
+			header_up User-Agent searxng-frontend
+			header_down -Set-Cookie
+			# The rates change once a working day.
+			header_down Cache-Control "private, max-age=3600"
+		}
+	}
+
 	# Fetches result images through this origin so Save and Copy can read them. See imgproxy/main.go.
 	handle /img {
 		@notGet not method GET

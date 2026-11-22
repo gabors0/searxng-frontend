@@ -47,6 +47,11 @@ export default defineConfig({
       },
       '/ai': 'http://127.0.0.1:8084',
       '/img': 'http://127.0.0.1:8085',
+      '/fx': {
+        target: 'https://api.frankfurter.dev',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/fx/, ''),
+      },
     },
   },
 });
