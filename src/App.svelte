@@ -91,8 +91,8 @@
     const q = searchText(current.q);
     async function load(): Promise<{ response: SearchResponse; fallback?: string }> {
       const response = await search({ ...current, q }, prefs, controller.signal);
-      if (current.category !== 'shopping' || response.results.length) return { response };
-      // Most SearXNG setups have few shopping engines, often none, so an empty page falls back to the web,
+      if (current.category !== 'shopping' || current.page > 1 || response.results.length) return { response };
+      // Most SearXNG setups have few shopping engines, often none, so an empty first page falls back to the web,
       // asked in a way that brings up shops.
       const fallback = `${q} buy`;
       const general = { ...prefs, engines: generalEngines };

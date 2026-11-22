@@ -46,6 +46,8 @@ describe('parseConversion', () => {
       'how to say 25 in french',
       '25 gbp to',
       'pound cake',
+      'constructor to eur',
+      '25 eur to tostring',
       '2025 to 2026',
       '',
     ]) {

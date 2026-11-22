@@ -43,7 +43,7 @@ const HUNGARIAN_ENDING = /-?(?:ban|ben|ra|re)$/;
 
 function currency(word: string | undefined, hungarianEnding = false): string | undefined {
   if (!word) return undefined;
-  const direct = CODES.has(word.toUpperCase()) ? word.toUpperCase() : ALIASES[word];
+  const direct = CODES.has(word.toUpperCase()) ? word.toUpperCase() : Object.hasOwn(ALIASES, word) ? ALIASES[word] : undefined;
   if (direct || !hungarianEnding) return direct;
   return currency(word.replace(HUNGARIAN_ENDING, ''));
 }
