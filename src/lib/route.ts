@@ -7,6 +7,8 @@ export interface Route {
   time: TimeRange;
   // Only show shopping results that look like they ship from there. It has no effect on other categories.
   ships: Ships;
+  // Ask for web results even when the query is answered directly, such as by the currency converter.
+  results: boolean;
 }
 
 export const CATEGORIES: { id: Category; label: string }[] = [
@@ -46,11 +48,12 @@ export function searchText(q: string): string {
 
 export function readRoute(search: string): Route {
   const params = new URLSearchParams(search);
+  const q = params.get('q')?.trim() ?? '';
   const category = CATEGORIES.find((c) => c.id === params.get('category'))?.id ?? 'general';
   const time = params.get('time');
   const page = Number(params.get('page'));
   return {
-    q: params.get('q')?.trim() ?? '',
+    q,
     category,
     page: Number.isInteger(page) && page > 0 ? page : 1,
     time: TIME_RANGES.find((t) => t.id === time)?.id ?? 'any',
@@ -59,6 +62,7 @@ export function readRoute(search: string): Route {
       category !== 'shopping'
         ? 'any'
         : (SHIPS.find((s) => s.id === params.get('ships'))?.id ?? (params.get('eu') === '1' ? 'eu' : 'any')),
+    results: Boolean(q) && category === 'general' && params.get('results') === '1',
   };
 }
 
@@ -69,6 +73,7 @@ export function hrefFor(route: Route): string {
   if (route.time !== 'any') params.set('time', route.time);
   if (route.page > 1) params.set('page', String(route.page));
   if (route.ships !== 'any' && route.category === 'shopping') params.set('ships', route.ships);
+  if (route.results && route.category === 'general' && route.q) params.set('results', '1');
   const query = params.toString();
   return query ? `/?${query}` : '/';
 }

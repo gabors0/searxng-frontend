@@ -58,10 +58,12 @@
         cachedSummary(searchText(route.q), shown?.variant ?? '') !== undefined),
   );
 
-  // A conversion like "25 gbp to huf" gets a converter above the results, whatever the engines return.
+  // A conversion like "25 gbp to huf" opens the converter without searching the web or summarizing,
+  // until results are asked for (or a time filter or another tab is picked).
   const conversion = $derived(
     view === 'search' && route.category === 'general' && route.page === 1 ? parseConversion(searchText(route.q)) : null,
   );
+  const deferSearch = $derived(conversion !== null && route.time === 'any' && !route.results);
 
   // The shipping filter only changes which results are shown, so switching it doesn't search again.
   const searchKey = $derived(hrefFor({ ...route, ships: 'any' }));
@@ -80,7 +82,7 @@
     document.title = onEngines ? 'Engines - Search' : current.q ? `${current.q} - Search` : 'Search';
     error = null;
 
-    if (onEngines || !current.q) {
+    if (onEngines || !current.q || deferSearch) {
       shown = null;
       loading = false;
       return;
@@ -153,7 +155,7 @@
     event.preventDefault();
     const q = input.trim();
     // A lone "-" has nothing to search for, so it goes back to the start page like an empty box.
-    navigate({ ...route, q: searchText(q) ? q : '', page: 1 });
+    navigate({ ...route, q: searchText(q) ? q : '', page: 1, results: false });
   }
 
   const pageStep =
@@ -169,7 +171,7 @@
 <svelte:window onpopstate={onPopState} />
 
 {#snippet queryLink(q: string)}
-  {@const next = { ...route, q, page: 1 }}
+  {@const next = { ...route, q, page: 1, results: false }}
   <a
     class="no-underline decoration-accent decoration-2 underline-offset-4 hover:underline"
     href={hrefFor(next)}
@@ -203,14 +205,18 @@
       method="get"
       onsubmit={submit}
     >
-      <SearchBox bind:value={input} bind:element={inputElement} onpick={(q) => navigate({ ...route, q, page: 1 })} />
+      <SearchBox
+        bind:value={input}
+        bind:element={inputElement}
+        onpick={(q) => navigate({ ...route, q, page: 1, results: false })}
+      />
       <nav
         class="slide-underline relative flex gap-5 max-sm:col-span-full max-sm:row-start-2 max-sm:mt-1 max-sm:min-h-11 max-sm:border-b max-sm:border-line-strong"
         aria-label="Categories"
         use:underline={route.category}
       >
         {#each CATEGORIES as { id, label } (id)}
-          {@const next = { ...route, category: id, page: 1 }}
+          {@const next = { ...route, category: id, page: 1, results: false }}
           <a
             class="-mb-px flex items-center border-b-2 border-transparent px-[0.1rem] text-muted no-underline aria-[current=page]:font-semibold aria-[current=page]:text-text"
             href={hrefFor(next)}
@@ -251,7 +257,12 @@
         use:underline={route.time}
       >
         {#each TIME_RANGES as { id, label } (id)}
-          {@const next = { ...route, time: id, page: 1 }}
+          {@const next = {
+            ...route,
+            time: id,
+            page: 1,
+            results: route.results || (conversion !== null && route.time !== 'any'),
+          }}
           <a
             class="border-b-2 border-transparent px-[0.1rem] text-muted no-underline hover:text-text aria-[current=true]:font-semibold aria-[current=true]:text-text"
             href={hrefFor(next)}
@@ -283,15 +294,10 @@
         </div>
       {/if}
     {/if}
-    {#if conversion}
-      <div class="max-w-184">
-        {#key `${conversion.amount} ${conversion.from} ${conversion.to}`}
-          <CurrencyCard {conversion} />
-        {/key}
-      </div>
-    {/if}
     {#if view === 'engines'}
-      <EnginesPage onback={(event) => follow(event, { q: '', category: 'general', page: 1, time: 'any', ships: 'any' })} />
+      <EnginesPage
+        onback={(event) => follow(event, { q: '', category: 'general', page: 1, time: 'any', ships: 'any', results: false })}
+      />
     {:else if !route.q}
       <div class="flex flex-col gap-3">
         <ThemeSetting />
@@ -304,149 +310,186 @@
           >
         </div>
       </div>
-    {:else if error}
-      <div class="max-w-184" role="alert">
-        <SectionTitle title="Search failed" danger />
-        <p class="mb-2">{error}</p>
-        <div class="flex gap-5">
-          <button type="button" onclick={() => (attempt += 1)}>Try again</button>
-          <button type="button" onclick={() => location.reload()}>Reload page</button>
-        </div>
-      </div>
-    {:else if shown}
-      {@const { response } = shown}
-      {@const isImages = shown.route.category === 'images'}
-      {@const ships = shown.route.category === 'shopping' ? route.ships : 'any'}
-      {@const visible = response.results.filter((result) => shipsFrom(result, ships))}
-      <!-- The converter replaces SearXNG's own one-line conversion. -->
-      {@const answers = conversion ? response.answers.filter((answer) => answer.engine !== 'currency') : response.answers}
-      <!-- Each response is drawn afresh, so its results rise in even when they match the last ones. -->
-      {#key response}
-
-      {#if response.corrections.length}
-        <p class="mb-4 text-muted">
-          Did you mean
-          {#each response.corrections as correction, index}
-            {#if index > 0},{/if}
-            {@render queryLink(correction)}
-          {/each}?
-        </p>
-      {/if}
-
+    {:else}
+      <!--
+        The converter, then the prompt, error or results, in the first column. The side column starts level with the
+        converter, so it leaves no gap beside it. The converter stays mounted while a search loads or fails.
+      -->
       <div
-        class="grid gap-6 min-[66rem]:has-[aside]:grid-cols-[minmax(0,46rem)_minmax(0,22rem)] min-[66rem]:has-[aside]:justify-between"
+        class={[
+          'grid gap-6 min-[66rem]:has-[aside]:grid-cols-[minmax(0,46rem)_minmax(0,22rem)] min-[66rem]:has-[aside]:justify-between',
+          // A tall side column grows the second row, not the converter's.
+          conversion && 'min-[66rem]:has-[aside]:grid-rows-[auto_1fr]',
+        ]}
       >
-        <div class={['min-w-0', !isImages && 'max-w-184']}>
-          {#each answers as answer}
-            <section class="appear mb-8" aria-label="Answer">
-              <SectionTitle title="Answer">
-                {#snippet aside()}<span class="truncate">{answer.engine}</span>{/snippet}
-              </SectionTitle>
-              <p class="font-serif text-[1.2rem] wrap-anywhere">{answer.answer}</p>
-            </section>
-          {/each}
+        {#if conversion}
+          <div class="max-w-184 min-w-0 max-[66rem]:order-first min-[66rem]:col-start-1">
+            {#key `${conversion.amount} ${conversion.from} ${conversion.to}`}
+              <CurrencyCard {conversion} />
+            {/key}
+          </div>
+        {/if}
+        {#if deferSearch}
+          {@const next = { ...route, results: true }}
+          {@const includesSummary = aiSummary.choice === 'on' || wantsSummary(route.q)}
+          <div class="appear flex w-fit max-w-full flex-wrap items-baseline gap-x-4 border-b border-line-strong min-[66rem]:col-start-1">
+            <span class="text-text">{includesSummary ? 'Web results & AI summary' : 'Web results'}</span>
+            <a
+              class="-mb-px border-b-2 border-transparent px-[0.1rem] py-1 font-semibold text-accent no-underline hover:border-accent"
+              href={hrefFor(next)}
+              onclick={(event) => follow(event, next)}>Search for “{searchText(route.q)}” &gt;&gt;&gt;</a
+            >
+          </div>
+        {:else if error}
+          <div class="max-w-184 min-[66rem]:col-start-1" role="alert">
+            <SectionTitle title="Search failed" danger />
+            <p class="mb-2">{error}</p>
+            <div class="flex gap-5">
+              <button type="button" onclick={() => (attempt += 1)}>Try again</button>
+              <button type="button" onclick={() => location.reload()}>Reload page</button>
+            </div>
+          </div>
+        {:else if shown}
+          {@const { response } = shown}
+          {@const isImages = shown.route.category === 'images'}
+          {@const ships = shown.route.category === 'shopping' ? route.ships : 'any'}
+          {@const visible = response.results.filter((result) => shipsFrom(result, ships))}
+          <!-- The converter replaces SearXNG's own one-line conversion. -->
+          {@const answers = conversion ? response.answers.filter((answer) => answer.engine !== 'currency') : response.answers}
+          <!-- Each response is drawn afresh, so its results rise in even when they match the last ones. -->
+          {#key response}
+            <div class={['min-w-0 min-[66rem]:col-start-1', !isImages && 'max-w-184']}>
+              {#if response.corrections.length}
+                <p class="mb-4 text-muted">
+                  Did you mean
+                  {#each response.corrections as correction, index}
+                    {#if index > 0},{/if}
+                    {@render queryLink(correction)}
+                  {/each}?
+                </p>
+              {/if}
 
-          {#if shown.fallback}
-            <p class="mb-3 text-sm text-muted">
-              No shopping engines answered, so these are web results for “{shown.fallback}”.
-            </p>
-          {/if}
-          {#if response.results.length === 0}
-            <p class="mb-4">
-              {shown.route.page > 1 ? 'No more results' : 'No results'} for “{response.query}”.
-            </p>
-          {:else if isImages}
-            <ImageGrid results={response.results} />
-          {:else if visible.length === 0}
-            <p class="mb-4">
-              None of the {response.results.length} results on this page look like they ship from {ships === 'hu' ? 'Hungary' : 'the EU'}.
-              <button type="button" onclick={() => navigate({ ...route, ships: 'any' })}>Show all</button>
-            </p>
-          {:else}
-            {#if ships !== 'any'}
-              <p class="mb-1 text-sm text-muted">Showing {visible.length} of {response.results.length} results on this page.</p>
-            {/if}
-            <ResultList results={visible} />
-          {/if}
-        </div>
+              {#each answers as answer}
+                <section class="appear mb-8" aria-label="Answer">
+                  <SectionTitle title="Answer">
+                    {#snippet aside()}<span class="truncate">{answer.engine}</span>{/snippet}
+                  </SectionTitle>
+                  <p class="font-serif text-[1.2rem] wrap-anywhere">{answer.answer}</p>
+                </section>
+              {/each}
 
-        <!--
-          The side column holds the summary and infoboxes. Below the two-column width it dissolves into the grid,
-          lifting the summary and then the infoboxes above the results, so a thin screen opens on the overview.
-        -->
-        {#if summarize || response.infoboxes.length}
-          <aside class="rise-in flex min-w-0 flex-col gap-8 max-[66rem]:contents">
-            {#if summarize}
-              <!-- Raised so a citation's preview card covers the infoboxes, which would otherwise paint over it. -->
-              <div class="relative z-10 max-[66rem]:order-first max-[66rem]:max-w-184">
-                <AiSummary
-                  query={searchText(shown.route.q)}
-                  variant={shown.variant}
-                  results={response.results}
-                  link={queryLink}
-                />
-              </div>
+              {#if shown.fallback}
+                <p class="mb-3 text-sm text-muted">
+                  No shopping engines answered, so these are web results for “{shown.fallback}”.
+                </p>
+              {/if}
+              {#if response.results.length === 0}
+                <p class="mb-4">
+                  {shown.route.page > 1 ? 'No more results' : 'No results'} for “{response.query}”.
+                </p>
+              {:else if isImages}
+                <ImageGrid results={response.results} />
+              {:else if visible.length === 0}
+                <p class="mb-4">
+                  None of the {response.results.length} results on this page look like they ship from {ships === 'hu' ? 'Hungary' : 'the EU'}.
+                  <button type="button" onclick={() => navigate({ ...route, ships: 'any' })}>Show all</button>
+                </p>
+              {:else}
+                {#if ships !== 'any'}
+                  <p class="mb-1 text-sm text-muted">Showing {visible.length} of {response.results.length} results on this page.</p>
+                {/if}
+                <ResultList results={visible} />
+              {/if}
+            </div>
+
+            <!--
+              The side column holds the summary and infoboxes. Below the two-column width it dissolves into the grid,
+              lifting the summary and then the infoboxes above the results, so a thin screen opens on the overview.
+            -->
+            {#if summarize || response.infoboxes.length}
+              <aside
+                class={[
+                  'rise-in flex min-w-0 flex-col gap-8 max-[66rem]:contents min-[66rem]:col-start-2 min-[66rem]:row-start-1',
+                  conversion && 'min-[66rem]:row-span-2',
+                ]}
+              >
+                {#if summarize}
+                  <!-- Raised so a citation's preview card covers the infoboxes, which would otherwise paint over it. -->
+                  <div class="relative z-10 max-[66rem]:order-first max-[66rem]:max-w-184">
+                    <AiSummary
+                      query={searchText(shown.route.q)}
+                      variant={shown.variant}
+                      results={response.results}
+                      link={queryLink}
+                    />
+                  </div>
+                {/if}
+                {#each response.infoboxes as infobox}
+                  <div class="min-w-0 max-[66rem]:order-first max-[66rem]:max-w-184">
+                    <InfoboxCard {infobox} />
+                  </div>
+                {/each}
+              </aside>
             {/if}
-            {#each response.infoboxes as infobox}
-              <div class="min-w-0 max-[66rem]:order-first max-[66rem]:max-w-184">
-                <InfoboxCard {infobox} />
-              </div>
-            {/each}
-          </aside>
+          {/key}
         {/if}
       </div>
 
-      {#if response.suggestions.length}
-        <section class="appear mt-8" aria-label="Suggested searches">
-          <SectionTitle title="Related searches" />
-          <ul class="flex flex-wrap gap-x-5 gap-y-[0.4rem]">
-            {#each response.suggestions as suggestion}
-              <li>{@render queryLink(suggestion)}</li>
-            {/each}
-          </ul>
-        </section>
-      {/if}
-
-      {#if shown.route.page > 1 || response.results.length}
-        {@const previous = { ...shown.route, ships: route.ships, page: shown.route.page - 1 }}
-        {@const following = { ...shown.route, ships: route.ships, page: shown.route.page + 1 }}
-        <!-- The header's line and arrows again: the current page sits on the rule like a tab, unavailable steps stay gray. -->
-        <nav class="mt-8 flex min-h-11 gap-3 border-b border-line-strong" aria-label="Pages">
-          {#if shown.route.page > 1}
-            <a
-              class={pageStep}
-              rel="prev"
-              aria-label="Previous page"
-              href={hrefFor(previous)}
-              onclick={(event) => follow(event, previous)}>&lt;&lt;&lt;</a
-            >
-          {:else}
-            <span class="flex w-11 items-center justify-center text-muted" aria-hidden="true">&lt;&lt;&lt;</span>
+      {#if shown && !error}
+        {@const { response } = shown}
+        {#key response}
+          {#if response.suggestions.length}
+            <section class="appear mt-8" aria-label="Suggested searches">
+              <SectionTitle title="Related searches" />
+              <ul class="flex flex-wrap gap-x-5 gap-y-[0.4rem]">
+                {#each response.suggestions as suggestion}
+                  <li>{@render queryLink(suggestion)}</li>
+                {/each}
+              </ul>
+            </section>
           {/if}
-          <span class="-mb-px flex items-center border-b-2 border-accent px-[0.1rem] font-semibold" aria-current="page"
-            >Page {shown.route.page}</span
-          >
-          {#if response.results.length}
-            <a
-              class={pageStep}
-              rel="next"
-              aria-label="Next page"
-              href={hrefFor(following)}
-              onclick={(event) => follow(event, following)}>&gt;&gt;&gt;</a
-            >
-          {:else}
-            <span class="flex w-11 items-center justify-center text-muted" aria-hidden="true">&gt;&gt;&gt;</span>
-          {/if}
-        </nav>
-      {/if}
 
-      {#if response.unresponsive_engines.length}
-        <p class="mt-6 text-[0.8rem] text-muted">
-          No response from
-          {response.unresponsive_engines.map(([engine, reason]) => `${engine} (${reason})`).join(', ')}.
-        </p>
+          {#if shown.route.page > 1 || response.results.length}
+            {@const previous = { ...shown.route, ships: route.ships, page: shown.route.page - 1 }}
+            {@const following = { ...shown.route, ships: route.ships, page: shown.route.page + 1 }}
+            <!-- The header's line and arrows again: the current page sits on the rule like a tab, unavailable steps stay gray. -->
+            <nav class="mt-8 flex min-h-11 gap-3 border-b border-line-strong" aria-label="Pages">
+              {#if shown.route.page > 1}
+                <a
+                  class={pageStep}
+                  rel="prev"
+                  aria-label="Previous page"
+                  href={hrefFor(previous)}
+                  onclick={(event) => follow(event, previous)}>&lt;&lt;&lt;</a
+                >
+              {:else}
+                <span class="flex w-11 items-center justify-center text-muted" aria-hidden="true">&lt;&lt;&lt;</span>
+              {/if}
+              <span class="-mb-px flex items-center border-b-2 border-accent px-[0.1rem] font-semibold" aria-current="page"
+                >Page {shown.route.page}</span
+              >
+              {#if response.results.length}
+                <a
+                  class={pageStep}
+                  rel="next"
+                  aria-label="Next page"
+                  href={hrefFor(following)}
+                  onclick={(event) => follow(event, following)}>&gt;&gt;&gt;</a
+                >
+              {:else}
+                <span class="flex w-11 items-center justify-center text-muted" aria-hidden="true">&gt;&gt;&gt;</span>
+              {/if}
+            </nav>
+          {/if}
+
+          {#if response.unresponsive_engines.length}
+            <p class="mt-6 text-[0.8rem] text-muted">
+              No response from
+              {response.unresponsive_engines.map(([engine, reason]) => `${engine} (${reason})`).join(', ')}.
+            </p>
+          {/if}
+        {/key}
       {/if}
-      {/key}
     {/if}
   </main>
 </div>
