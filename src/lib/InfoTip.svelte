@@ -21,11 +21,15 @@
       if (event.key === 'Escape') open = false;
     }}>i</button
   >
+  <!--
+    z-15 clears the summary card, raised to z-10 further down the page, which would otherwise paint over this note.
+    It stays under the search suggestions at z-20.
+  -->
   <span
     {id}
     role="tooltip"
     class={[
-      'absolute top-full left-0 z-10 mt-2 w-max max-w-[min(16rem,calc(100vw-9rem))] border border-line-strong bg-surface px-3 py-2 text-[0.8rem]/normal font-normal text-text transition-opacity',
+      'absolute top-full left-0 z-15 mt-2 w-max max-w-[min(16rem,calc(100vw-9rem))] border border-line-strong bg-surface px-3 py-2 text-[0.8rem]/normal font-normal text-text transition-opacity',
       open
         ? 'visible opacity-100'
         : 'invisible opacity-0 peer-hover:visible peer-hover:opacity-100 peer-focus-visible:visible peer-focus-visible:opacity-100',
