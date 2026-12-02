@@ -196,6 +196,8 @@ describe('streamSummary', () => {
     // A bare name gets no search tool, nor the rule for using it.
     expect(bodies[0].tools).toBeUndefined();
     expect(bodies[0].messages[0].content).not.toContain('once for the summary');
+    expect(bodies[0].reasoning).toEqual({ effort: 'none' });
+    expect(bodies[0].max_tokens).toBe(400);
   });
 
   it('searches when the model asks, then summarizes with the new results numbered after the first ones', async () => {
@@ -219,6 +221,9 @@ describe('streamSummary', () => {
     expect(summary).toMatchObject({ text: 'It is soldered [2].', sources: sourcesFor([result(1)]), search: found });
     expect(bodies[0].tool_choice).toBe('auto');
     expect(bodies[0].messages[0].content).toContain('once for the summary');
+    // Requests that can search reason first, with room for it.
+    expect(bodies[0].reasoning).toEqual({ effort: 'low' });
+    expect(bodies[0].max_tokens).toBe(1200);
     // The second request shows the search right after the results and stops the model searching again.
     expect(bodies[1].tool_choice).toBe('none');
     expect(bodies[1].messages.map((message: any) => message.role)).toEqual(['system', 'user', 'assistant', 'tool']);

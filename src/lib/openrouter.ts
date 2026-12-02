@@ -1,9 +1,11 @@
 import { resultImage, safeUrl, type SearchResult } from './searxng';
 
-export const MODEL = 'anthropic/claude-haiku-5.5';
+export const MODEL = 'nvidia/nemotron-3.5-super-vl';
 
 const MAX_RESULTS = 8;
 const MAX_TOKENS = 400;
+// Reasoning counts against max_tokens and took up to about 400 tokens in testing, on top of the reply.
+const MAX_TOKENS_WITH_REASONING = 1200;
 const TIME_LIMIT_MS = 60_000;
 
 // These caps, with MAX_BODY_BYTES, keep the request under the request_body limit in the Caddyfile.
@@ -216,10 +218,11 @@ function requestBody(asked: Asked, conversation?: Conversation) {
     ...(canSearch && { tools: [SEARCH_TOOL], tool_choice: searched ? 'none' : 'auto' }),
     provider: { zdr: true, sort: 'price' },
     stream: true,
-    max_tokens: MAX_TOKENS,
+    max_tokens: canSearch ? MAX_TOKENS_WITH_REASONING : MAX_TOKENS,
     temperature: 0.2,
-    // Keeps reasoning off, since it adds cost and delay to a four-sentence summary.
-    reasoning: { effort: 'none' },
+    // Without reasoning, Nemotron never calls the search tool and says the results don't answer instead, so only
+    // requests that can search reason. A bare name's summary stays without it, which keeps that common case fast.
+    reasoning: { effort: canSearch ? 'low' : 'none' },
     // Adds a final chunk with token counts and the cost of the request.
     usage: { include: true },
   };
