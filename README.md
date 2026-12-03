@@ -2,7 +2,7 @@
 
 A single-page search frontend for a private [SearXNG](https://docs.searxng.org/) instance, built with Svelte 5, Tailwind 4 and Vite. It reads SearXNG's JSON API and adds an optional AI summary of the results, written through [OpenRouter](https://openrouter.ai/).
 
-![A search for "mount everest" in the dark theme: results with site icons and thumbnails, with the AI summary and an infobox beside them](docs/screenshot.png)
+![A search for "voyager 1" in the dark theme with the clock logo: results with site icons and thumbnails, with the AI summary, an answered follow-up question and an infobox beside them](docs/screenshot.png)
 
 ## What it does
 
