@@ -18,7 +18,17 @@ When AI summaries are enabled, start a search with `-` to summarize just that se
 
 ## Quick start
 
-### Option 1: Fresh stack (SearXNG + frontend)
+### Interactive installer (recommended)
+
+Run the zero-dependency TUI installer to configure a fresh SearXNG stack or attach to an existing instance, generate `.env` (`chmod 600`) and `docker-compose.yml`, and optionally start the containers:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/gabors0/searxng-frontend/main/install.sh | bash
+```
+
+Pass `--help` to inspect non-interactive flags (`--mode`, `--dir`, `--bind`, `--rootless`, `--no-start`, `-y`). You can inspect the script first with `curl -fsSL https://raw.githubusercontent.com/gabors0/searxng-frontend/main/install.sh | less`.
+
+### Option 1: Manual fresh stack (SearXNG + frontend)
 
 1. Copy the example environment file and generate a random SearXNG secret:
 

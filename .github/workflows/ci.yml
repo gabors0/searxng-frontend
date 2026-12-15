@@ -21,6 +21,7 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - run: bash -n install.sh
 
   imgproxy:
     runs-on: ubuntu-latest
