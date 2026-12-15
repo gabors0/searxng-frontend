@@ -5,7 +5,7 @@
   const CELL_WIDTH = 118;
   const CELL_HEIGHT = 109;
 
-  let { hours, class: className }: { hours: HourFormat; class?: string } = $props();
+  let { hours, siteName = 'Search', class: className }: { hours: HourFormat; siteName?: string; class?: string } = $props();
 
   let now = $state(new Date());
 
@@ -45,7 +45,7 @@
   width={CELL_WIDTH * 2}
   height={CELL_HEIGHT * 2}
   role="img"
-  aria-label="gs0/searxng, {hh}:{mm}"
+  aria-label="{siteName}, {hh}:{mm}"
 >
   {#each Array.from(hh + mm) as digit, index}
     <path

@@ -66,7 +66,12 @@ export interface SearchResponse {
 }
 
 const UNREACHABLE =
-  "Couldn't reach the search service. If this tab has been open a while, your sign-in may have expired, so try reloading.";
+  "Couldn't reach the search service. Check your connection or try reloading.";
+
+const JSON_FORBIDDEN =
+  "SearXNG rejected the JSON API request (403). Make sure 'json' is enabled under search.formats in SearXNG's settings.yml.";
+
+const RATE_LIMITED = 'SearXNG rate-limited this request (429). Wait a moment and try again.';
 
 // Completions for a partial query. They're optional, so any failure just means none.
 export async function suggest(q: string, language: string, signal: AbortSignal): Promise<string[]> {
@@ -114,7 +119,10 @@ export async function search(
     throw new Error(UNREACHABLE);
   }
 
-  // Tunnel and Access error pages are HTML.
+  if (response.status === 403) throw new Error(JSON_FORBIDDEN);
+  if (response.status === 429) throw new Error(RATE_LIMITED);
+
+  // Reverse proxy and auth gateway error pages are HTML.
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Error(UNREACHABLE);
   }
@@ -142,6 +150,8 @@ export async function fetchEngines(signal: AbortSignal): Promise<EngineInfo[]> {
     if (signal.aborted) throw error;
     throw new Error(UNREACHABLE);
   }
+  if (response.status === 403) throw new Error(JSON_FORBIDDEN);
+  if (response.status === 429) throw new Error(RATE_LIMITED);
   if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
     throw new Error(UNREACHABLE);
   }

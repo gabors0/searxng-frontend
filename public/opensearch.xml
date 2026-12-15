@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
-  <ShortName>gs0 Search</ShortName>
-  <Description>Private search</Description>
+  <ShortName>Search</ShortName>
+  <Description>Search</Description>
   <InputEncoding>UTF-8</InputEncoding>
-  <Image type="image/svg+xml" width="32" height="32">https://search.gs0.me/favicon.svg</Image>
-  <Url type="text/html" method="get" template="https://search.gs0.me/?q={searchTerms}"/>
-  <Url type="application/x-suggestions+json" template="https://search.gs0.me/api/autocompleter?q={searchTerms}"/>
-  <Url type="application/opensearchdescription+xml" rel="self" template="https://search.gs0.me/opensearch.xml"/>
+  <Image type="image/svg+xml" width="32" height="32">/favicon.svg</Image>
+  <Url type="text/html" method="get" template="/?q={searchTerms}"/>
+  <Url type="application/x-suggestions+json" template="/api/autocompleter?q={searchTerms}"/>
+  <Url type="application/opensearchdescription+xml" rel="self" template="/opensearch.xml"/>
 </OpenSearchDescription>

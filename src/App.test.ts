@@ -98,6 +98,7 @@ beforeEach(() => {
 afterEach(() => {
   if (component) unmount(component);
   component = undefined;
+  delete window.__CONFIG__;
   setAiSummary('off');
   history.replaceState(null, '', '/');
   document.body.innerHTML = '';
@@ -189,6 +190,47 @@ describe('currency conversion manual search', () => {
     await settle();
 
     expect(document.querySelector('[aria-label="Currency conversion"]')).toBeNull();
+    expect(requests.some((url) => url.startsWith('/api/search'))).toBe(true);
+  });
+});
+
+describe('runtime configuration', () => {
+  it('hides AI UI and skips summaries when AI is disabled', async () => {
+    window.__CONFIG__ = { siteName: 'Acme Search', ai: { enabled: false } };
+    setAiSummary('on');
+    open('/?q=mount+everest');
+    await settle();
+
+    expect(document.title).toBe('mount everest - Acme Search');
+    expect(document.querySelector('#ai-toggle-label')).toBeNull();
+    expect(document.querySelector('[aria-label="AI summary"]')).toBeNull();
+    expect(requests.some((url) => url === '/ai/summary')).toBe(false);
+  });
+
+  it('hides the shopping Ships from filter by default and shows configured regions', async () => {
+    open('/?q=boots&category=shopping');
+    await settle();
+    expect(document.querySelector('#ships-label')).toBeNull();
+
+    unmount(component!);
+    component = undefined;
+    document.body.innerHTML = '';
+    window.__CONFIG__ = { shoppingRegions: 'eu,hu' };
+    open('/?q=boots&category=shopping');
+    await settle();
+
+    expect(document.querySelector('#ships-label')).not.toBeNull();
+    expect(document.body.textContent).toContain('The EU');
+    expect(document.body.textContent).toContain('Hungary');
+  });
+
+  it('bypasses the currency converter when disabled', async () => {
+    window.__CONFIG__ = { currency: false };
+    open('/?q=25+gbp+to+huf');
+    await settle();
+
+    expect(document.querySelector('[aria-label="Currency conversion"]')).toBeNull();
+    expect(requests.some((url) => url.startsWith('/fx/v1/latest'))).toBe(false);
     expect(requests.some((url) => url.startsWith('/api/search'))).toBe(true);
   });
 });

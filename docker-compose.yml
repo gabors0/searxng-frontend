@@ -1,0 +1,51 @@
+services:
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    restart: unless-stopped
+    environment:
+      # Generate with: openssl rand -hex 32
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-change-me-to-a-random-secret}
+    volumes:
+      - ./examples/searxng-settings.yml:/etc/searxng/settings.yml:ro,z
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+
+  frontend:
+    image: ghcr.io/gabors0/searxng-frontend:latest
+    # Uncomment to build locally instead of pulling the prebuilt image:
+    # build: .
+    restart: unless-stopped
+    depends_on:
+      - searxng
+    ports:
+      # Bound to localhost by default; put behind a reverse proxy (and auth if AI summaries are enabled).
+      - "127.0.0.1:8080:80"
+    environment:
+      SEARXNG_URL: http://searxng:8080
+      SITE_NAME: ${SITE_NAME:-Search}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      # Optional AI summaries (leave unset to hide AI features completely):
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      AI_API_URL: ${AI_API_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_PROVIDER_NAME: ${AI_PROVIDER_NAME:-}
+      AI_ZDR: ${AI_ZDR:-}
+      AI_REASONING: ${AI_REASONING:-}
+      # Optional features:
+      SHOPPING_REGIONS: ${SHOPPING_REGIONS:-}
+      CURRENCY_CONVERTER: ${CURRENCY_CONVERTER:-true}
+    read_only: true
+    tmpfs:
+      - /data
+      - /config
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE

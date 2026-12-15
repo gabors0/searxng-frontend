@@ -1,5 +1,14 @@
+.git
+.github
+.empryo
 node_modules
 dist
+docs
+examples
 Dockerfile
 .dockerignore
+docker-compose.yml
+install.sh
+.env
+.env.*
 imgproxy/imgproxy.dev
