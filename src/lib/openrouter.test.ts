@@ -70,6 +70,7 @@ function searchCall(query: string) {
 const noSearch = () => Promise.reject(new Error('unexpected search'));
 
 afterEach(() => {
+  delete window.__CONFIG__;
   vi.unstubAllGlobals();
 });
 
@@ -264,11 +265,32 @@ describe('streamSummary', () => {
     expect(failure.canRetry).toBe(false);
   });
 
-  it('treats an HTML page as the sign-in having expired', async () => {
+  it('treats an HTML page as an unreachable AI service', async () => {
     mockFetch(new Response('<html>', { headers: { 'content-type': 'text/html' } }));
     await expect(streamSummary('everest', [result(1)], new AbortController().signal, () => {}, () => {}, noSearch)).rejects.toThrow(
-      'sign-in may have expired',
+      'Check your connection or try reloading',
     );
+  });
+
+  it('omits OpenRouter-only options when configured for another OpenAI-compatible backend', async () => {
+    window.__CONFIG__ = {
+      ai: {
+        enabled: true,
+        isOpenRouter: false,
+        model: 'qwen3:8b',
+        provider: 'Ollama',
+        zdr: false,
+        reasoning: 'off',
+      },
+    };
+    const bodies = mockFetch(stream([text('Tall peak [1].', 'stop')]));
+    await streamSummary('everest', [result(1)], new AbortController().signal, () => {}, () => {}, noSearch);
+
+    expect(bodies[0].model).toBe('qwen3:8b');
+    expect(bodies[0].provider).toBeUndefined();
+    expect(bodies[0].usage).toBeUndefined();
+    expect(bodies[0].reasoning).toBeUndefined();
+    expect(bodies[0].max_tokens).toBe(400);
   });
 });
 

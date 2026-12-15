@@ -30,9 +30,40 @@ function imgproxy(): Plugin {
   };
 }
 
+// Serves /config.js from environment variables during local development, matching Caddy in production.
+function devConfig(): Plugin {
+  return {
+    name: 'dev-config',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/config.js', (_req, res) => {
+        const aiUrl = process.env.AI_API_URL || 'https://openrouter.ai/api/v1/chat/completions';
+        const isOpenRouter = /^https:\/\/openrouter\.ai(?::443)?(?:\/|$)/.test(aiUrl);
+        const model = process.env.AI_MODEL || process.env.OPENROUTER_MODEL || 'nvidia/nemotron-3.5-super-vl';
+        const config = {
+          siteName: process.env.SITE_NAME || 'Search',
+          ai: {
+            enabled: process.env.AI_ENABLED ? process.env.AI_ENABLED !== 'false' : true,
+            model,
+            provider: process.env.AI_PROVIDER_NAME || (isOpenRouter ? 'OpenRouter' : 'the AI provider'),
+            isOpenRouter,
+            zdr: process.env.AI_ZDR ? process.env.AI_ZDR !== 'false' : isOpenRouter,
+            reasoning:
+              process.env.AI_REASONING || (isOpenRouter && model === 'nvidia/nemotron-3.5-super-vl' ? 'auto' : 'off'),
+          },
+          shoppingRegions: process.env.SHOPPING_REGIONS ?? '',
+          currency: process.env.CURRENCY_CONVERTER !== 'false',
+        };
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.end(`window.__CONFIG__ = ${JSON.stringify(config)};`);
+      });
+    },
+  };
+}
+
 export default defineConfig({
   // Tests need neither the proxy nor a Go toolchain.
-  plugins: [tailwindcss(), svelte(), !process.env.VITEST && imgproxy()],
+  plugins: [tailwindcss(), svelte(), !process.env.VITEST && imgproxy(), !process.env.VITEST && devConfig()],
   // Picks Svelte's browser build, so components can be mounted in tests.
   resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
   test: {

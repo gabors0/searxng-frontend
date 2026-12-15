@@ -5,6 +5,7 @@
   import { aiSummary } from './lib/ai-summary.svelte';
   import AiSummary from './lib/AiSummary.svelte';
   import AiToggle from './lib/AiToggle.svelte';
+  import { getConfig } from './lib/config';
   import { parseConversion } from './lib/currency';
   import CurrencyCard from './lib/CurrencyCard.svelte';
   import { chosenEngines } from './lib/engines.svelte';
@@ -28,6 +29,17 @@
   import { cachedSummary, summaryVariant } from './lib/summary-cache';
   import { underline } from './lib/underline';
 
+  const config = getConfig();
+  const shoppingOptions = SHIPS.filter(
+    (option) => option.id === 'any' || config.shoppingRegions.includes(option.id),
+  );
+  const shoppingTip =
+    config.shoppingRegions.includes('eu') && config.shoppingRegions.includes('hu')
+      ? "Guessed from the country an engine gives for an item (eBay does), else from the shop's address. The EU means EU country domains and .eu, plus a list of EU-based shops; Hungary means .hu. It can't see where a parcel is actually sent from."
+      : config.shoppingRegions.includes('hu')
+        ? "Guessed from the country an engine gives for an item (eBay does), else from the shop's address (.hu). It can't see where a parcel is actually sent from."
+        : "Guessed from the country an engine gives for an item (eBay does), else from the shop's address (EU country domains and .eu, plus a list of EU-based shops). It can't see where a parcel is actually sent from.";
+
   const initial = readRoute(location.search);
   let route = $state.raw(initial);
   let input = $state(initial.q);
@@ -44,24 +56,28 @@
 
   // Comparing routes ends a summary as soon as a new search starts, while the old results are still on screen.
   const canSummarize = $derived(
-    shown?.route === route &&
+    config.ai.enabled &&
+      shown?.route === route &&
       route.category === 'general' &&
       route.page === 1 &&
       // Summaries are cached by query alone, so a filtered search would show the unfiltered one.
       route.time === 'any' &&
       shown.response.results.length > 0,
   );
+  const queryText = (q: string) => (config.ai.enabled ? searchText(q) : q);
   const summarize = $derived(
     canSummarize &&
       (aiSummary.choice === 'on' ||
         wantsSummary(route.q) ||
-        cachedSummary(searchText(route.q), shown?.variant ?? '') !== undefined),
+        cachedSummary(queryText(route.q), shown?.variant ?? '') !== undefined),
   );
 
   // A conversion like "25 gbp to huf" opens the converter without searching the web or summarizing,
   // until results are asked for (or a time filter or another tab is picked).
   const conversion = $derived(
-    view === 'search' && route.category === 'general' && route.page === 1 ? parseConversion(searchText(route.q)) : null,
+    config.currency && view === 'search' && route.category === 'general' && route.page === 1
+      ? parseConversion(queryText(route.q))
+      : null,
   );
   const deferSearch = $derived(conversion !== null && route.time === 'any' && !route.results);
 
@@ -79,7 +95,11 @@
     const generalEngines = chosenEngines.general?.slice();
     const onEngines = view === 'engines';
     attempt;
-    document.title = onEngines ? 'Engines - Search' : current.q ? `${current.q} - Search` : 'Search';
+    document.title = onEngines
+      ? `Engines - ${config.siteName}`
+      : current.q
+        ? `${current.q} - ${config.siteName}`
+        : config.siteName;
     error = null;
 
     if (onEngines || !current.q || deferSearch) {
@@ -90,7 +110,7 @@
 
     const controller = new AbortController();
     loading = true;
-    const q = searchText(current.q);
+    const q = queryText(current.q);
     async function load(): Promise<{ response: SearchResponse; fallback?: string }> {
       const response = await search({ ...current, q }, prefs, controller.signal);
       if (current.category !== 'shopping' || current.page > 1 || response.results.length) return { response };
@@ -116,6 +136,8 @@
   });
 
   onMount(() => {
+    const opensearch = document.querySelector<HTMLLinkElement>('link[rel="search"]');
+    if (opensearch) opensearch.title = config.siteName;
     if (!route.q) inputElement?.focus();
   });
 
@@ -154,8 +176,8 @@
   function submit(event: SubmitEvent) {
     event.preventDefault();
     const q = input.trim();
-    // A lone "-" has nothing to search for, so it goes back to the start page like an empty box.
-    navigate({ ...route, q: searchText(q) ? q : '', page: 1, results: false });
+    // A lone "-" has nothing to search for when AI is enabled, so it goes back to the start page like an empty box.
+    navigate({ ...route, q: queryText(q) ? q : '', page: 1, results: false });
   }
 
   const pageStep =
@@ -183,13 +205,13 @@
   <!-- relative so the search suggestions can span the whole header on a thin screen. -->
   <header class="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center sm:flex">
     {#if logo.style === 'clock'}
-      <LogoClock class="mr-4 h-11 w-auto flex-none fill-black dark:fill-white" hours={logo.hours} />
+      <LogoClock class="mr-4 h-11 w-auto flex-none fill-black dark:fill-white" hours={logo.hours} siteName={config.siteName} />
     {:else}
-      <img class="mr-4 h-11 w-auto flex-none dark:hidden" src={logoBlack} alt="gs0/searxng" width="236" height="218" />
+      <img class="mr-4 h-11 w-auto flex-none dark:hidden" src={logoBlack} alt={config.siteName} width="236" height="218" />
       <img
         class="mr-4 hidden h-11 w-auto flex-none dark:block"
         src={logoWhite}
-        alt="gs0/searxng"
+        alt={config.siteName}
         width="236"
         height="218"
       />
@@ -237,17 +259,22 @@
     </form>
   </header>
 
-  <!-- The AI switch sits under the logo on every page, with the search progress beside it. The header, this line,
-    the time ranges and the results are spaced evenly, 0.75rem apart. -->
-  <div class="my-3 flex items-center gap-5 text-sm/normal text-muted">
-    <AiToggle />
-    <div class="flex min-w-0 items-center gap-2" role="status">
-      {#if loading}
-        <Spinner />
-        <span>Searching…</span>
+  <!-- The AI switch sits under the logo on every page when enabled, with the search progress beside it. -->
+  {#if config.ai.enabled || loading}
+    <div class="my-3 flex items-center gap-5 text-sm/normal text-muted">
+      {#if config.ai.enabled}
+        <AiToggle />
       {/if}
+      <div class="flex min-w-0 items-center gap-2" role="status">
+        {#if loading}
+          <Spinner />
+          <span>Searching…</span>
+        {/if}
+      </div>
     </div>
-  </div>
+  {:else}
+    <div class="my-3" aria-hidden="true"></div>
+  {/if}
 
   <main class="transition-opacity duration-200" class:opacity-55={loading}>
     {#if view === 'search' && route.q}
@@ -271,17 +298,14 @@
           >
         {/each}
       </nav>
-      {#if route.category === 'shopping'}
+      {#if route.category === 'shopping' && shoppingOptions.length > 1}
         <div class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm/normal text-muted">
           <span class="flex flex-none items-baseline gap-[0.1rem]">
             <span id="ships-label" class="whitespace-nowrap">Ships from</span>
-            <InfoTip
-              id="ships-info"
-              text="Guessed from the country an engine gives for an item (eBay does), else from the shop's address. The EU means EU country domains and .eu, plus a list of EU-based shops; Hungary means .hu. It can't see where a parcel is actually sent from."
-            />
+            <InfoTip id="ships-info" text={shoppingTip} />
           </span>
           <nav class="slide-underline relative flex gap-x-4" aria-labelledby="ships-label" use:underline={route.ships}>
-            {#each SHIPS as option (option.id)}
+            {#each shoppingOptions as option (option.id)}
               {@const next = { ...route, ships: option.id }}
               <a
                 class="border-b-2 border-transparent px-[0.1rem] text-muted no-underline hover:text-text aria-[current=true]:font-semibold aria-[current=true]:text-text"
@@ -331,13 +355,13 @@
         {/if}
         {#if deferSearch}
           {@const next = { ...route, results: true }}
-          {@const includesSummary = aiSummary.choice === 'on' || wantsSummary(route.q)}
+          {@const includesSummary = config.ai.enabled && (aiSummary.choice === 'on' || wantsSummary(route.q))}
           <div class="appear flex w-fit max-w-full flex-wrap items-baseline gap-x-4 border-b border-line-strong min-[66rem]:col-start-1">
             <span class="text-text">{includesSummary ? 'Web results & AI summary' : 'Web results'}</span>
             <a
               class="-mb-px border-b-2 border-transparent px-[0.1rem] py-1 font-semibold text-accent no-underline hover:border-accent"
               href={hrefFor(next)}
-              onclick={(event) => follow(event, next)}>Search for “{searchText(route.q)}” &gt;&gt;&gt;</a
+              onclick={(event) => follow(event, next)}>Search for “{queryText(route.q)}” &gt;&gt;&gt;</a
             >
           </div>
         {:else if error}
@@ -352,7 +376,11 @@
         {:else if shown}
           {@const { response } = shown}
           {@const isImages = shown.route.category === 'images'}
-          {@const ships = shown.route.category === 'shopping' ? route.ships : 'any'}
+          {@const ships =
+            shown.route.category === 'shopping' &&
+            (route.ships === 'any' || config.shoppingRegions.includes(route.ships))
+              ? route.ships
+              : 'any'}
           {@const visible = response.results.filter((result) => shipsFrom(result, ships))}
           <!-- The converter replaces SearXNG's own one-line conversion. -->
           {@const answers = conversion ? response.answers.filter((answer) => answer.engine !== 'currency') : response.answers}
@@ -417,7 +445,7 @@
                   <!-- Raised so a citation's preview card covers the infoboxes, which would otherwise paint over it. -->
                   <div class="relative z-10 max-[66rem]:order-first max-[66rem]:max-w-184">
                     <AiSummary
-                      query={searchText(shown.route.q)}
+                      query={queryText(shown.route.q)}
                       variant={shown.variant}
                       results={response.results}
                       link={queryLink}

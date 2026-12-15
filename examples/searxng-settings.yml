@@ -1,0 +1,25 @@
+# Minimal SearXNG settings.yml for use with searxng-frontend.
+# Copy this file to your SearXNG config directory (or mount it directly via docker-compose.yml).
+use_default_settings: true
+
+# Optional: required by Wikipedia, Wikidata (infoboxes) and OpenStreetMap engines.
+# general:
+#   contact_url: mailto:you@example.com
+
+server:
+  # Keep false for private/authenticated instances. If exposing publicly without auth,
+  # enable limiter and configure a Valkey/Redis instance per SearXNG docs.
+  limiter: false
+
+search:
+  # Required: searxng-frontend reads SearXNG's JSON API.
+  formats:
+    - html
+    - json
+  # Optional: enables search-box autocomplete suggestions.
+  autocomplete: duckduckgo
+
+# Optional: enable shopping engines so the Shopping tab doesn't fall back to web search.
+# engines:
+#   - name: ebay
+#     inactive: false

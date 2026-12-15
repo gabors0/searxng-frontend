@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { faviconUrl, resultImage, safeUrl } from './searxng';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { faviconUrl, resultImage, safeUrl, search } from './searxng';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('safeUrl', () => {
   it('keeps http and https addresses', () => {
@@ -37,5 +41,27 @@ describe('faviconUrl', () => {
   it('gives nothing for an unsafe address', () => {
     expect(faviconUrl('javascript:alert(1)')).toBeUndefined();
     expect(faviconUrl(undefined)).toBeUndefined();
+  });
+});
+
+describe('search error handling', () => {
+  it('hints to enable json format when SearXNG responds 403', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('Forbidden', { status: 403, headers: { 'content-type': 'text/html' } })),
+    );
+    await expect(
+      search({ q: 'test', category: 'general', page: 1, time: 'any' }, { safesearch: '', language: '' }, new AbortController().signal),
+    ).rejects.toThrow('search.formats');
+  });
+
+  it('reports SearXNG rate limiting on 429', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('Too Many Requests', { status: 429, headers: { 'content-type': 'text/plain' } })),
+    );
+    await expect(
+      search({ q: 'test', category: 'general', page: 1, time: 'any' }, { safesearch: '', language: '' }, new AbortController().signal),
+    ).rejects.toThrow('rate-limited');
   });
 });

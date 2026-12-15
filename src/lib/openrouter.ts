@@ -1,6 +1,7 @@
+import { getConfig, DEFAULT_MODEL } from './config';
 import { resultImage, safeUrl, type SearchResult } from './searxng';
 
-export const MODEL = 'nvidia/nemotron-3.5-super-vl';
+export const MODEL = DEFAULT_MODEL;
 
 const MAX_RESULTS = 8;
 const MAX_TOKENS = 400;
@@ -77,7 +78,7 @@ export function isQuestion(query: string): boolean {
 }
 
 const UNREACHABLE =
-  "Couldn't reach the AI summary. If this tab has been open a while, your sign-in may have expired, so try reloading.";
+  "Couldn't reach the AI summary service. Check your connection or try reloading.";
 
 export interface Source {
   title: string;
@@ -209,22 +210,25 @@ function messages(asked: Asked, conversation?: Conversation) {
 }
 
 function requestBody(asked: Asked, conversation?: Conversation) {
+  const { ai } = getConfig();
   const searched = conversation ? conversation.search : asked.search;
   const canSearch = conversation || asked.search || isQuestion(asked.query);
+  const effort =
+    ai.reasoning === 'off' ? undefined : ai.reasoning === 'auto' ? (canSearch ? 'low' : 'none') : ai.reasoning;
+  const usesReasoning = effort !== undefined && effort !== 'none';
+
   return {
-    model: MODEL,
+    model: ai.model,
     messages: messages(asked, conversation),
     // A question's summary and each follow-up can search once. Earlier searches in the history still need the tool defined.
     ...(canSearch && { tools: [SEARCH_TOOL], tool_choice: searched ? 'none' : 'auto' }),
-    provider: { zdr: true, sort: 'price' },
+    ...(ai.isOpenRouter && { provider: { ...(ai.zdr && { zdr: true }), sort: 'price' } }),
     stream: true,
-    max_tokens: canSearch ? MAX_TOKENS_WITH_REASONING : MAX_TOKENS,
+    max_tokens: usesReasoning ? MAX_TOKENS_WITH_REASONING : MAX_TOKENS,
     temperature: 0.2,
-    // Without reasoning, Nemotron never calls the search tool and says the results don't answer instead, so only
-    // requests that can search reason. A bare name's summary stays without it, which keeps that common case fast.
-    reasoning: { effort: canSearch ? 'low' : 'none' },
-    // Adds a final chunk with token counts and the cost of the request.
-    usage: { include: true },
+    ...(effort !== undefined && { reasoning: { effort } }),
+    // OpenRouter returns token counts and USD cost in a final usage chunk.
+    ...(ai.isOpenRouter && { usage: { include: true } }),
   };
 }
 
@@ -240,20 +244,26 @@ function encodedBody(asked: Asked, conversation?: Conversation): string {
 }
 
 function statusError(status: number, detail: string | undefined): SummaryError {
+  const { ai } = getConfig();
+  const provider = ai.provider;
   const suffix = detail ? ` (${detail.slice(0, 200)})` : '';
   switch (status) {
     case 400:
-      return new SummaryError(`OpenRouter rejected the request${suffix}.`);
+      return new SummaryError(`${provider} rejected the request${suffix}.`);
     case 401:
-      return new SummaryError('OpenRouter rejected the API key. Check OPENROUTER_API_KEY in .env.web.');
+      return new SummaryError(`${provider} rejected the API key. Check AI_API_KEY (or OPENROUTER_API_KEY).`);
     case 402:
-      return new SummaryError('The OpenRouter key is out of credit or has reached its limit.');
+      return new SummaryError(`The ${provider} API key is out of credit or has reached its limit.`);
     case 403:
-      return new SummaryError(`OpenRouter refused this request${suffix}.`);
+      return new SummaryError(`${provider} refused this request${suffix}.`);
     case 404:
-      return new SummaryError(`OpenRouter has no zero-retention provider for this model right now${suffix}.`);
+      return new SummaryError(
+        ai.isOpenRouter && ai.zdr
+          ? `${provider} has no zero-retention provider for this model right now${suffix}.`
+          : `${provider} could not find the model "${ai.model}"${suffix}.`,
+      );
     case 429:
-      return new SummaryError('OpenRouter is rate limiting requests. Wait a moment and try again.');
+      return new SummaryError(`${provider} is rate limiting requests. Wait a moment and try again.`);
     case 502:
       return new SummaryError('The AI provider failed or could not be reached.');
     case 503:
@@ -420,7 +430,10 @@ async function streamReply(
     if (!response.ok) {
       const failure = await response.json().catch(() => null);
       if (failure?.error?.code === 'not_configured') {
-        throw new SummaryError('AI summaries are not configured on this server. Add the key to .env.web.', false);
+        throw new SummaryError(
+          'AI summaries are not configured on this server. Set OPENROUTER_API_KEY or AI_API_URL.',
+          false,
+        );
       }
       const detail = failure?.error?.message;
       throw statusError(response.status, typeof detail === 'string' ? detail : undefined);

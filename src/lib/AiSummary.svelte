@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { aiSummary } from './ai-summary.svelte';
   import CitedText from './CitedText.svelte';
+  import { getConfig } from './config';
   import { chosenEngines } from './engines.svelte';
   import {
     allSources,
@@ -9,7 +10,6 @@
     formatDuration,
     MAX_FOLLOW_UPS,
     MAX_QUESTION_LENGTH,
-    MODEL,
     sourcesFor,
     streamFollowUp,
     streamSummary,
@@ -34,6 +34,8 @@
     results,
     link,
   }: { query: string; variant: string; results: SearchResult[]; link: Snippet<[string]> } = $props();
+
+  const { model, provider } = getConfig().ai;
 
   let text = $state('');
   let sources = $state.raw<Source[]>([]);
@@ -187,7 +189,7 @@
 <section aria-label="AI summary" aria-busy={loading || pending !== null}>
   <SectionTitle
     title="AI summary"
-    info={{ id: 'ai-summary-info', text: 'Written by an AI from the result snippets, sent to OpenRouter. It can run its own search for a question the results don\'t answer. It can be wrong.' }}
+    info={{ id: 'ai-summary-info', text: `Written by an AI from the result snippets, sent to ${provider}. It can run its own search for a question the results don't answer. It can be wrong.` }}
   >
     {#snippet aside()}
       {#if loading || pending}
@@ -264,7 +266,7 @@
 
   <!-- The provider prefix is dropped; the full id is in the tooltip. -->
   <p class="mt-3 flex justify-between gap-4 border-t border-line pt-2 font-mono text-[0.8rem] text-muted">
-    <span class="truncate" title={MODEL}>{MODEL.split('/').pop()}</span>
+    <span class="truncate" title={model}>{model.split('/').pop()}</span>
     <span class="flex flex-none gap-4">
       {#if duration !== undefined}
         <span title="Time the summary took">{formatDuration(duration)}</span>

@@ -4,8 +4,22 @@
 	persist_config off
 }
 
-# Cloudflare terminates TLS, and access logging stays off so queries are not recorded.
-:80 {
+# Shared AI reverse-proxy rules so authenticated and unauthenticated (local Ollama/vLLM) backends stay in sync.
+(ai_proxy_headers) {
+	# Removes every incoming header, which covers Cookie, Cf-*, X-Forwarded-*, X-Real-IP, Origin, Referer and the browser's own.
+	header_up -*
+	header_up Host {http.reverse_proxy.upstream.hostport}
+	header_up Content-Type application/json
+	header_up Accept text/event-stream
+	# Lets the stream arrive line by line, rather than compressed.
+	header_up Accept-Encoding identity
+	header_up User-Agent searxng-frontend
+	header_down -Set-Cookie
+	flush_interval -1
+}
+
+# TLS is terminated by the reverse proxy in front, and access logging stays off so queries are not recorded.
+:{$PORT:80} {
 	encode gzip
 	root * /srv
 
@@ -25,10 +39,13 @@
 			Cache-Control no-store
 			defer
 		}
-		reverse_proxy core:{$SEARXNG_PORT}
+		rewrite * {$SEARXNG_PATH}{path}
+		reverse_proxy {$SEARXNG_ORIGIN} {
+			header_up Host {http.reverse_proxy.upstream.hostport}
+		}
 	}
 
-	# The key is added here, so it never reaches the browser.
+	# The API key is added here, so it never reaches the browser.
 	handle /ai/summary {
 		header {
 			Cache-Control no-store
@@ -36,41 +53,49 @@
 		}
 
 		@notPost not method POST
-		respond @notPost 405
+		handle @notPost {
+			respond 405
+		}
 
 		# Stops other sites spending credit through a signed-in browser.
 		@crossSite not header Sec-Fetch-Site same-origin
-		respond @crossSite 403
+		handle @crossSite {
+			respond 403
+		}
 
-		@noKey expression `{env.OPENROUTER_API_KEY} == ""`
-		header @noKey Content-Type application/json
-		respond @noKey `{"error":{"code":"not_configured"}}` 503
+		@disabled expression `{env.AI_ENABLED} != "true"`
+		handle @disabled {
+			header Content-Type application/json
+			respond `{"error":{"code":"not_configured"}}` 503
+		}
 
 		# Follow-ups carry the conversation so far, including results from their searches.
 		request_body {
 			max_size 128KB
 		}
 
-		rewrite * /api/v1/chat/completions
-		reverse_proxy https://openrouter.ai {
-			# Removes every incoming header, which covers Cookie (the Access cookie contains an
-			# email address), Cf-*, X-Forwarded-*, X-Real-IP, Origin, Referer and the browser's own.
-			header_up -*
-			header_up Host openrouter.ai
-			header_up Authorization "Bearer {env.OPENROUTER_API_KEY}"
-			header_up Content-Type application/json
-			header_up Accept text/event-stream
-			# Lets the stream arrive line by line, rather than compressed.
-			header_up Accept-Encoding identity
-			header_up User-Agent searxng-frontend
-			header_down -Set-Cookie
-			flush_interval -1
+		rewrite * {$AI_API_PATH}
+
+		@hasKey expression `{env.AI_API_KEY} != ""`
+		handle @hasKey {
+			reverse_proxy {$AI_API_ORIGIN} {
+				import ai_proxy_headers
+				header_up Authorization "Bearer {env.AI_API_KEY}"
+			}
+		}
+		handle {
+			reverse_proxy {$AI_API_ORIGIN} {
+				import ai_proxy_headers
+			}
 		}
 	}
 
 	# Exchange rates for the currency converter: the European Central Bank's reference rates, served by Frankfurter.
 	# Only the latest rates are passed on, and like the summary none of the browser's headers go with them.
 	handle_path /fx/* {
+		@fxDisabled expression `{env.CURRENCY_CONVERTER} != "true"`
+		respond @fxDisabled 404
+
 		@notGet not method GET
 		respond @notGet 405
 
@@ -100,19 +125,64 @@
 		@crossSite not header Sec-Fetch-Site same-origin
 		respond @crossSite 403
 
-		reverse_proxy 127.0.0.1:8085 {
-			# Drops the Access cookie and the rest of the browser's headers.
+		reverse_proxy {$IMGPROXY_ADDR:127.0.0.1:8085} {
+			# Drops cookies and the rest of the browser's headers.
 			header_up -*
 		}
 	}
 
-	handle /assets/* {
-		header Cache-Control "public, max-age=31536000, immutable"
-		file_server
+	# Runtime configuration for the SPA, rendered in memory so the container can stay read-only.
+	handle /config.js {
+		header {
+			Content-Type "application/javascript; charset=utf-8"
+			Cache-Control no-cache
+		}
+		templates {
+			mime application/javascript
+		}
+		respond `window.__CONFIG__ = {
+  siteName: {{ env "SITE_NAME" | toJson }},
+  ai: {
+    enabled: {{ eq (env "AI_ENABLED") "true" }},
+    model: {{ env "AI_MODEL" | toJson }},
+    provider: {{ env "AI_PROVIDER_NAME" | toJson }},
+    isOpenRouter: {{ eq (env "AI_IS_OPENROUTER") "true" }},
+    zdr: {{ eq (env "AI_ZDR") "true" }},
+    reasoning: {{ env "AI_REASONING" | toJson }}
+  },
+  shoppingRegions: {{ env "SHOPPING_REGIONS" | toJson }},
+  currency: {{ eq (env "CURRENCY_CONVERTER") "true" }}
+};` 200
 	}
 
 	handle /opensearch.xml {
-		header Content-Type application/opensearchdescription+xml
+		header {
+			Content-Type "application/opensearchdescription+xml; charset=utf-8"
+			Cache-Control no-cache
+		}
+		templates {
+			mime application/opensearchdescription+xml
+		}
+		respond `{{- $origin := env "PUBLIC_URL" -}}
+{{- if not $origin -}}
+{{- $proto := .Req.Header.Get "X-Forwarded-Proto" -}}
+{{- if and (ne $proto "https") (ne $proto "http") -}}{{- $proto = "http" -}}{{- end -}}
+{{- $origin = printf "%s://%s" $proto .Req.Host -}}
+{{- end -}}
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+  <ShortName>{{ env "SITE_NAME" | html }}</ShortName>
+  <Description>{{ env "SITE_NAME" | html }}</Description>
+  <InputEncoding>UTF-8</InputEncoding>
+  <Image type="image/svg+xml" width="32" height="32">{{ $origin | html }}/favicon.svg</Image>
+  <Url type="text/html" method="get" template="{{ $origin | html }}/?q={searchTerms}"/>
+  <Url type="application/x-suggestions+json" template="{{ $origin | html }}/api/autocompleter?q={searchTerms}"/>
+  <Url type="application/opensearchdescription+xml" rel="self" template="{{ $origin | html }}/opensearch.xml"/>
+</OpenSearchDescription>` 200
+	}
+
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
 

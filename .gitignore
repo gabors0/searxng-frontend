@@ -2,3 +2,6 @@ node_modules/
 .empryo
 dist/
 imgproxy/imgproxy.dev
+.env
+.env.*
+!.env.example

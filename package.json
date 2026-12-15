@@ -1,7 +1,14 @@
 {
   "name": "searxng-frontend",
+  "description": "A clean single-page search frontend for SearXNG with optional AI summaries",
   "private": true,
   "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gabors0/searxng-frontend.git"
+  },
+  "homepage": "https://github.com/gabors0/searxng-frontend",
   "type": "module",
   "scripts": {
     "dev": "vite",

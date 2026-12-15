@@ -1,9 +1,11 @@
 <script lang="ts">
   import { AI_SUMMARY_CHOICES, aiSummary, setAiSummary } from './ai-summary.svelte';
+  import { getConfig } from './config';
   import InfoTip from './InfoTip.svelte';
   import { underline } from './underline';
 
   // The AI summary setting, in the small type of the time range tabs so it can sit under the logo on every page.
+  const provider = getConfig().ai.provider;
 </script>
 
 <div class="flex flex-none items-baseline gap-3">
@@ -11,7 +13,7 @@
     <span id="ai-toggle-label" class="whitespace-nowrap">AI summary</span>
     <InfoTip
       id="ai-toggle-info"
-      text="On summarizes each search automatically, sends the query and result snippets to OpenRouter, and keeps summaries in this browser for 24 hours. Off shows no summary; start a search with - to summarize just that one."
+      text="On summarizes each search automatically, sends the query and result snippets to {provider}, and keeps summaries in this browser for 24 hours. Off shows no summary; start a search with - to summarize just that one."
     />
   </span>
   <div
