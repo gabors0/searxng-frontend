@@ -21,6 +21,11 @@ describe('instant answer routing', () => {
     ['#ff8800', 'color'],
     ['rgb(255 136 0)', 'color'],
     ['color picker', 'color'],
+    ['flip a coin', 'random'],
+    ['roll 2d6', 'random'],
+    ['random number between 1 and 100', 'random'],
+    ['generate password', 'random'],
+    ['uuid', 'random'],
   ])('%s goes to %s', (query, id) => {
     expect(owner(query)).toBe(id);
   });

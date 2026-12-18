@@ -10,6 +10,7 @@ import type { Component } from 'svelte';
 import { calculatorAnswer } from './calculator-answer';
 import { colorAnswer } from './color-answer';
 import { currencyAnswer } from './currency-answer';
+import { randomAnswer } from './random-answer';
 import { timezoneAnswer } from './timezone-answer';
 import { unitsAnswer } from './units-answer';
 
@@ -38,6 +39,7 @@ export const INSTANT_ANSWERS: InstantAnswer<any>[] = [
   unitsAnswer,
   calculatorAnswer,
   colorAnswer,
+  randomAnswer,
 ];
 
 export function matchInstant(query: string, ctx: InstantContext): { answer: InstantAnswer<any>; match: unknown } | null {
