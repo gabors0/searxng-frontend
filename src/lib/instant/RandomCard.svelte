@@ -65,6 +65,11 @@
     return { faces, modifier: m, total: faces.reduce((sum, face) => sum + face, m) };
   });
 
+  // The dice tumble in one after another, as one wave of about the same length however many there are.
+  function dieStep(count: number): string {
+    return `${Math.min(40, 360 / Math.max(count, 1))}ms`;
+  }
+
   function bound(text: string): number {
     const trimmed = text.trim().replace(',', '.');
     return trimmed === '' ? NaN : Number(trimmed);
@@ -146,9 +151,7 @@
 <!-- Focusable so that Space and Enter can re-roll; the Again button does the same for everyone else. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <section class="appear mb-8" aria-label={TITLES[match.mode]} tabindex="0" {onkeydown}>
-  <SectionTitle title={TITLES[match.mode]}>
-    {#snippet aside()}<span class="truncate">Made in your browser</span>{/snippet}
-  </SectionTitle>
+  <SectionTitle title={TITLES[match.mode]} />
 
   <div aria-live="polite">
     <!-- Replaced each round, so that a repeat of the last result is still announced. -->
@@ -160,15 +163,31 @@
       {:else if match.mode === 'dice'}
         {#if roll}
           <p class={['font-serif text-[2rem]/tight', round > 0 && 'reroll']}>{roll.total}</p>
+          <!--
+            A tumbling die turns past its own box, so the list keeps room around the dice, given back by its margins,
+            and a scroll bar doesn't flash up during each roll.
+          -->
           <ul
-            class={['mt-2 flex max-h-40 flex-wrap items-center gap-2 overflow-y-auto', round > 0 && 'tumble']}
+            class={[
+              '-mx-2 -mb-2 flex max-h-44 flex-wrap items-center gap-2 overflow-x-hidden overflow-y-auto p-2',
+              round > 0 && 'tumble',
+            ]}
+            style:--die-step={dieStep(roll.faces.length)}
             aria-label="Each die"
           >
             {#each roll.faces as face, i (i)}
-              <li class="min-w-9 rounded-lg border border-line-strong px-2 py-1 text-center font-mono">{face}</li>
+              <li
+                class="min-w-9 rounded-lg border border-line-strong px-2 py-1 text-center font-mono"
+                style:--die={i}
+              >
+                {face}
+              </li>
             {/each}
             {#if roll.modifier}
-              <li class="font-mono text-muted">{roll.modifier > 0 ? '+' : '−'} {Math.abs(roll.modifier)}</li>
+              <li class="font-mono text-muted" style:--die={roll.faces.length}>
+                {roll.modifier > 0 ? '+' : '−'}
+                {Math.abs(roll.modifier)}
+              </li>
             {/if}
           </ul>
         {:else}

@@ -190,7 +190,8 @@
 
 /*
   Motion. Everything here only moves when the system allows it; otherwise things simply appear in place.
-  Inline style attributes are blocked by the CSP, so staggering uses nth-child rather than per-item delays.
+  Style attributes written in the markup are blocked by the CSP, so staggering mostly uses nth-child; values set
+  from script through the CSSOM, as Svelte's style: directive does, are allowed.
 */
 @layer components {
   /* The selection bar of src/lib/underline.ts. */
@@ -257,22 +258,18 @@
 
     /*
       A re-roll in src/lib/instant/RandomCard.svelte, so that drawing the same result again still visibly happens.
-      The coin turns over, each die tumbles in a little after the one before, and anything else rises in.
+      The coin turns over, the dice tumble in as one wave, and anything else rises in.
     */
     .flip {
       display: inline-block;
       animation: flip 420ms cubic-bezier(0.3, 0.7, 0.3, 1) both;
     }
 
+    /* Each die sets --die, its place, and the list --die-step: set through the CSSOM, which the CSP allows. */
     .tumble > * {
       animation: tumble 380ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+      animation-delay: calc(var(--die, 0) * var(--die-step, 40ms));
     }
-
-    .tumble > :nth-child(2) { animation-delay: 40ms; }
-    .tumble > :nth-child(3) { animation-delay: 80ms; }
-    .tumble > :nth-child(4) { animation-delay: 120ms; }
-    .tumble > :nth-child(5) { animation-delay: 160ms; }
-    .tumble > :nth-child(n+6) { animation-delay: 200ms; }
 
     .reroll {
       animation: rise 260ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
