@@ -7,6 +7,7 @@
 //   xxx.test.ts         test the parser
 //   INSTANT_ANSWERS     add xxxAnswer below
 import type { Component } from 'svelte';
+import { colorAnswer } from './color-answer';
 import { currencyAnswer } from './currency-answer';
 
 export interface InstantContext {
@@ -30,6 +31,7 @@ export interface InstantAnswer<T = unknown> {
 // Tried in order, and the first match wins.
 export const INSTANT_ANSWERS: InstantAnswer<any>[] = [
   currencyAnswer,
+  colorAnswer,
 ];
 
 export function matchInstant(query: string, ctx: InstantContext): { answer: InstantAnswer<any>; match: unknown } | null {
