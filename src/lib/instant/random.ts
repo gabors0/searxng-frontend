@@ -94,7 +94,7 @@ function parseLorem(s: string): RandomMatch | null {
 export function parseRandom(query: string): RandomMatch | null {
   if (query.length > 60) return null;
   const s = query.trim().toLowerCase().replace(/\s+/g, ' ').replace(/ ?[?!.]$/, '');
-  if (/^(?:flip (?:a )?coin|toss (?:a )?coin|coin (?:flip(?:per)?|toss)|heads or tails)$/.test(s)) return { mode: 'coin' };
+  if (/^(?:flip (?:a )?coin|toss (?:a )?coin|coin[ -]?(?:flip(?:per)?|toss)|heads or tails)$/.test(s)) return { mode: 'coin' };
   if (/^(?:(?:pick a )?random letter(?: generator)?|generate (?:a )?random letter)$/.test(s)) return { mode: 'letter' };
   if (/^(?:(?:generate (?:a |an )?|random |new )?(?:uuid|guid)(?: ?v4)?|(?:uuid|guid)(?: v4)? generator)$/.test(s)) {
     return { mode: 'uuid' };

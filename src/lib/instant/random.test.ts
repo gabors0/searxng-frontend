@@ -29,7 +29,7 @@ const ALL = { upper: true, lower: true, digits: true, symbols: true };
 
 describe('parseRandom', () => {
   it('reads coins, letters and UUIDs', () => {
-    for (const q of ['flip a coin', 'Coin Flip', 'heads or tails?', 'toss a coin']) {
+    for (const q of ['flip a coin', 'Coin Flip', 'coinflip', 'coin-flip', 'cointoss', 'heads or tails?', 'toss a coin']) {
       expect(parseRandom(q), q).toEqual({ mode: 'coin' });
     }
     expect(parseRandom('random letter')).toEqual({ mode: 'letter' });
