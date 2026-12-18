@@ -11,6 +11,7 @@ import { calculatorAnswer } from './calculator-answer';
 import { colorAnswer } from './color-answer';
 import { currencyAnswer } from './currency-answer';
 import { timezoneAnswer } from './timezone-answer';
+import { unitsAnswer } from './units-answer';
 
 export interface InstantContext {
   // Whether the server proxies exchange rates at /fx.
@@ -34,6 +35,7 @@ export interface InstantAnswer<T = unknown> {
 export const INSTANT_ANSWERS: InstantAnswer<any>[] = [
   currencyAnswer,
   timezoneAnswer,
+  unitsAnswer,
   calculatorAnswer,
   colorAnswer,
 ];
