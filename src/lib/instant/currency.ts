@@ -16,6 +16,27 @@ export const CURRENCIES = [
 
 const CODES = new Set<string>(CURRENCIES);
 
+// The countries offered as home: the euro area, then the others whose money the ECB publishes a rate for.
+const COUNTRY_CURRENCIES: Record<string, (typeof CURRENCIES)[number]> = {
+  AT: 'EUR', BE: 'EUR', BG: 'EUR', CY: 'EUR', DE: 'EUR', EE: 'EUR', ES: 'EUR', FI: 'EUR', FR: 'EUR', GR: 'EUR',
+  HR: 'EUR', IE: 'EUR', IT: 'EUR', LT: 'EUR', LU: 'EUR', LV: 'EUR', MT: 'EUR', NL: 'EUR', PT: 'EUR', SI: 'EUR',
+  SK: 'EUR', AU: 'AUD', BR: 'BRL', CA: 'CAD', CH: 'CHF', CN: 'CNY', CZ: 'CZK', DK: 'DKK', GB: 'GBP', HK: 'HKD',
+  HU: 'HUF', ID: 'IDR', IL: 'ILS', IN: 'INR', IS: 'ISK', JP: 'JPY', KR: 'KRW', LI: 'CHF', MX: 'MXN', MY: 'MYR',
+  NO: 'NOK', NZ: 'NZD', PH: 'PHP', PL: 'PLN', RO: 'RON', SE: 'SEK', SG: 'SGD', TH: 'THB', TR: 'TRY', US: 'USD',
+  ZA: 'ZAR',
+};
+
+const regions = new Intl.DisplayNames(['en'], { type: 'region' });
+
+export const HOME_COUNTRIES: { id: string; label: string }[] = Object.entries(COUNTRY_CURRENCIES)
+  .map(([id, code]) => ({ id, label: `${regions.of(id) ?? id} (${code})` }))
+  .sort((a, b) => a.label.localeCompare(b.label));
+
+// '' for no country, which leaves lone amounts to the web search.
+export function homeCurrencyOf(country: string): string {
+  return Object.hasOwn(COUNTRY_CURRENCIES, country) ? (COUNTRY_CURRENCIES[country] ?? '') : '';
+}
+
 // Symbols and names people type instead of codes, in English and Hungarian. Ambiguous ones, like "kr" or
 // "peso", are left out rather than guessed.
 const ALIASES: Record<string, string> = {
@@ -100,9 +121,14 @@ const LEADING_WORDS = /^(?:convert|how much is|what is|what's|exchange|váltás|
 
 const SEPARATED = /^(.+?)\s*(?:\s(?:to|in|into)\s|=>|->|=|→)\s*(\S+)$/;
 const SPACED = /^(.+) (\S+)$/;
-export function parseConversion(query: string): Conversion | null {
+// home is the currency a lone amount such as "20 eur" converts to, or '' to leave it to the web search.
+export function parseConversion(query: string, home = ''): Conversion | null {
   const s = query.trim().toLowerCase().replace(/\s*\?$/, '').replace(LEADING_WORDS, '').replace(/\s+/g, ' ');
   if (s.length > 60) return null;
+  return parsePair(s) ?? (home ? parseLone(s, home) : null);
+}
+
+function parsePair(s: string): Conversion | null {
   // The source and the target, split by a word or sign, or else by the last space.
   let match = SEPARATED.exec(s);
   const separated = match !== null;
@@ -115,8 +141,18 @@ export function parseConversion(query: string): Conversion | null {
   if (!source || !to || source.from === to) return null;
   // Without an amount, two names alone ("euro dollar") read more like a search than a request.
   if (source.amount === undefined && !separated && !(isCode(left) && isCode(right))) return null;
-  const amount = source.amount ?? 1;
-  return amount > 0 && amount < 1e15 ? { amount, from: source.from, to } : null;
+  return conversion(source.amount ?? 1, source.from, to);
+}
+
+// An amount is required here: a currency's name alone is a search.
+function parseLone(s: string, home: string): Conversion | null {
+  const source = parseSource(s);
+  if (source?.amount === undefined || source.from === home) return null;
+  return conversion(source.amount, source.from, home);
+}
+
+function conversion(amount: number, from: string, to: string): Conversion | null {
+  return amount > 0 && amount < 1e15 ? { amount, from, to } : null;
 }
 
 export interface Rates {

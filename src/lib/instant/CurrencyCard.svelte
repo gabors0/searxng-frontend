@@ -1,17 +1,17 @@
 <script lang="ts">
   import { CURRENCIES, fetchRates, parseAmount, type Conversion, type Rates } from './currency';
-  import SectionTitle from './SectionTitle.svelte';
-  import Spinner from './Spinner.svelte';
+  import SectionTitle from '../SectionTitle.svelte';
+  import Spinner from '../Spinner.svelte';
 
   // The search's conversion, which the fields start from. Editing them converts in place without a new search.
-  let { conversion }: { conversion: Conversion } = $props();
+  let { match }: { match: Conversion } = $props();
 
   // svelte-ignore state_referenced_locally
-  let amountText = $state(String(conversion.amount));
+  let amountText = $state(String(match.amount));
   // svelte-ignore state_referenced_locally
-  let from = $state(conversion.from);
+  let from = $state(match.from);
   // svelte-ignore state_referenced_locally
-  let to = $state(conversion.to);
+  let to = $state(match.to);
   let rates = $state.raw<Rates | null>(null);
   let error = $state<string | null>(null);
 

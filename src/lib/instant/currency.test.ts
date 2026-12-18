@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseAmount, parseConversion } from './currency';
+import { currencyAnswer } from './currency-answer';
+import { CURRENCIES, HOME_COUNTRIES, homeCurrencyOf, parseAmount, parseConversion } from './currency';
+import { matchInstant } from './index';
 
 describe('parseConversion', () => {
   it('reads amounts with codes', () => {
@@ -53,6 +55,72 @@ describe('parseConversion', () => {
     ]) {
       expect(parseConversion(q), q).toBeNull();
     }
+  });
+});
+
+describe('parseConversion with a home currency', () => {
+  it('converts a lone amount to it', () => {
+    for (const [q, amount, from] of [
+      ['20 eur', 20, 'EUR'],
+      ['€20', 20, 'EUR'],
+      ['20€', 20, 'EUR'],
+      ['20 euros', 20, 'EUR'],
+      ['20eur', 20, 'EUR'],
+      ['$5', 5, 'USD'],
+      ['£ 25', 25, 'GBP'],
+      ['10 000 jpy', 10000, 'JPY'],
+      ['how much is 20 eur?', 20, 'EUR'],
+    ] as const) {
+      expect(parseConversion(q, 'HUF'), q).toEqual({ amount, from, to: 'HUF' });
+    }
+    expect(parseConversion('1.5k huf', 'EUR')).toEqual({ amount: 1500, from: 'HUF', to: 'EUR' });
+  });
+
+  it('needs an amount and a different currency', () => {
+    for (const q of ['euro', 'eur', '€', '20', '0 eur', '20 apples', '5000 ft', '20 huf', 'euro 2024 final']) {
+      expect(parseConversion(q, 'HUF'), q).toBeNull();
+    }
+  });
+
+  it('leaves two-currency queries as they were', () => {
+    expect(parseConversion('25 gbp to eur', 'HUF')).toEqual({ amount: 25, from: 'GBP', to: 'EUR' });
+    expect(parseConversion('gbp to huf', 'HUF')).toEqual({ amount: 1, from: 'GBP', to: 'HUF' });
+    expect(parseConversion('20 eur to eur', 'HUF')).toBeNull();
+  });
+
+  it('changes nothing when off', () => {
+    for (const q of ['20 eur', '€20', '1.5k huf', '$5']) {
+      expect(parseConversion(q), q).toBeNull();
+      expect(parseConversion(q, ''), q).toBeNull();
+    }
+  });
+});
+
+describe('home countries', () => {
+  it('maps countries to their currency', () => {
+    expect(homeCurrencyOf('HU')).toBe('HUF');
+    expect(homeCurrencyOf('BG')).toBe('EUR');
+    expect(homeCurrencyOf('LI')).toBe('CHF');
+    expect(homeCurrencyOf('')).toBe('');
+    expect(homeCurrencyOf('toString')).toBe('');
+  });
+
+  it('lists them by name, covering every ECB currency', () => {
+    const labels = HOME_COUNTRIES.map((country) => country.label);
+    expect(labels).toContain('Hungary (HUF)');
+    expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b)));
+    expect(new Set(HOME_COUNTRIES.map((country) => homeCurrencyOf(country.id)))).toEqual(new Set(CURRENCIES));
+  });
+});
+
+describe('currency instant answer', () => {
+  it('matches only when the server allows conversions', () => {
+    expect(matchInstant('20 eur', { currency: true, homeCurrency: 'HUF' })).toEqual({
+      answer: currencyAnswer,
+      match: { amount: 20, from: 'EUR', to: 'HUF' },
+    });
+    expect(matchInstant('25 gbp to eur', { currency: false, homeCurrency: 'HUF' })).toBeNull();
+    expect(matchInstant('cats', { currency: true, homeCurrency: 'HUF' })).toBeNull();
   });
 });
 

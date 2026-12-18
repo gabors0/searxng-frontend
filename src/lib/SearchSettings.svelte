@@ -1,6 +1,10 @@
 <script lang="ts">
+  import { getConfig } from './config';
+  import { HOME_COUNTRIES } from './instant/currency';
   import RadioSetting from './RadioSetting.svelte';
-  import { LANGUAGES, SAFE_SEARCH, searchPrefs, setLanguage, setSafeSearch } from './search-prefs.svelte';
+  import { LANGUAGES, SAFE_SEARCH, searchPrefs, setHomeCountry, setLanguage, setSafeSearch } from './search-prefs.svelte';
+
+  const config = getConfig();
 </script>
 
 <RadioSetting
@@ -25,3 +29,19 @@
     {/each}
   </select>
 </div>
+{#if config.currency}
+  <div class="flex w-fit items-baseline gap-4 border-b border-line-strong">
+    <label class="text-text" for="home-country">Home country</label>
+    <select
+      id="home-country"
+      class="-mb-px cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-[0.1rem] py-1 font-semibold text-text outline-none focus-visible:border-accent"
+      value={searchPrefs.homeCountry}
+      onchange={(event) => setHomeCountry(event.currentTarget.value)}
+    >
+      <option class="bg-surface text-text" value="">Off</option>
+      {#each HOME_COUNTRIES as country (country.id)}
+        <option class="bg-surface text-text" value={country.id}>{country.label}</option>
+      {/each}
+    </select>
+  </div>
+{/if}

@@ -1,3 +1,4 @@
+import { HOME_COUNTRIES, homeCurrencyOf } from './instant/currency';
 import { load, save } from './storage';
 
 // '' leaves the choice to the server's settings.yml, so nothing is sent.
@@ -33,7 +34,17 @@ export const searchPrefs = $state({
     '',
     LANGUAGES.map((language) => language.id),
   ),
+  // '' is off.
+  homeCountry: load<string>(
+    'homeCountry',
+    '',
+    HOME_COUNTRIES.map((country) => country.id),
+  ),
 });
+
+export function homeCurrency(): string {
+  return homeCurrencyOf(searchPrefs.homeCountry);
+}
 
 export function setSafeSearch(safesearch: SafeSearch) {
   searchPrefs.safesearch = safesearch;
@@ -43,4 +54,9 @@ export function setSafeSearch(safesearch: SafeSearch) {
 export function setLanguage(language: string) {
   searchPrefs.language = language;
   save('language', language);
+}
+
+export function setHomeCountry(country: string) {
+  searchPrefs.homeCountry = country;
+  save('homeCountry', country);
 }

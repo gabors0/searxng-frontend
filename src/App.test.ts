@@ -2,6 +2,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
 import { setAiSummary } from './lib/ai-summary.svelte';
+import { setHomeCountry } from './lib/search-prefs.svelte';
 
 class FakeResizeObserver {
   observe() {}
@@ -191,6 +192,33 @@ describe('currency conversion manual search', () => {
 
     expect(document.querySelector('[aria-label="Currency conversion"]')).toBeNull();
     expect(requests.some((url) => url.startsWith('/api/search'))).toBe(true);
+  });
+});
+
+describe('home currency', () => {
+  afterEach(() => setHomeCountry(''));
+
+  it('converts a lone amount once a country is picked in settings', async () => {
+    open('/');
+    const select = document.querySelector<HTMLSelectElement>('#home-country')!;
+    expect(select.value).toBe('');
+    select.value = 'HU';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(localStorage.getItem('homeCountry')).toBe('HU');
+
+    unmount(component!);
+    document.body.innerHTML = '';
+    open('/?q=20+eur');
+    await settle();
+
+    expect(document.querySelector('[aria-label="Currency conversion"]')!.textContent).toContain('1 EUR = 480 HUF');
+    expect(requests.some((url) => url.startsWith('/api/search'))).toBe(false);
+  });
+
+  it('is not offered when conversions are disabled', () => {
+    window.__CONFIG__ = { currency: false };
+    open('/');
+    expect(document.querySelector('#home-country')).toBeNull();
   });
 });
 

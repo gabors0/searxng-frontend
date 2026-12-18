@@ -6,19 +6,18 @@
   import AiSummary from './lib/AiSummary.svelte';
   import AiToggle from './lib/AiToggle.svelte';
   import { getConfig } from './lib/config';
-  import { parseConversion } from './lib/currency';
-  import CurrencyCard from './lib/CurrencyCard.svelte';
   import { chosenEngines } from './lib/engines.svelte';
   import EnginesPage from './lib/EnginesPage.svelte';
   import { shipsFrom } from './lib/eu-shops';
   import ImageGrid from './lib/ImageGrid.svelte';
   import InfoTip from './lib/InfoTip.svelte';
   import InfoboxCard from './lib/InfoboxCard.svelte';
+  import { matchInstant } from './lib/instant';
   import { logo } from './lib/logo.svelte';
   import LogoClock from './lib/LogoClock.svelte';
   import LogoSetting from './lib/LogoSetting.svelte';
   import ResultList from './lib/ResultList.svelte';
-  import { searchPrefs } from './lib/search-prefs.svelte';
+  import { homeCurrency, searchPrefs } from './lib/search-prefs.svelte';
   import SearchBox from './lib/SearchBox.svelte';
   import SearchSettings from './lib/SearchSettings.svelte';
   import SectionTitle from './lib/SectionTitle.svelte';
@@ -72,14 +71,14 @@
         cachedSummary(queryText(route.q), shown?.variant ?? '') !== undefined),
   );
 
-  // A conversion like "25 gbp to huf" opens the converter without searching the web or summarizing,
-  // until results are asked for (or a time filter or another tab is picked).
-  const conversion = $derived(
-    config.currency && view === 'search' && route.category === 'general' && route.page === 1
-      ? parseConversion(queryText(route.q))
+  // A query with an instant answer, such as "25 gbp to huf", opens its card without searching the web or
+  // summarizing, until results are asked for (or a time filter or another tab is picked).
+  const instant = $derived(
+    view === 'search' && route.category === 'general' && route.page === 1
+      ? matchInstant(queryText(route.q), { currency: config.currency, homeCurrency: homeCurrency() })
       : null,
   );
-  const deferSearch = $derived(conversion !== null && route.time === 'any' && !route.results);
+  const deferSearch = $derived(instant !== null && route.time === 'any' && !route.results);
 
   // The shipping filter only changes which results are shown, so switching it doesn't search again.
   const searchKey = $derived(hrefFor({ ...route, ships: 'any' }));
@@ -288,7 +287,7 @@
             ...route,
             time: id,
             page: 1,
-            results: route.results || (conversion !== null && route.time !== 'any'),
+            results: route.results || (instant !== null && route.time !== 'any'),
           }}
           <a
             class="border-b-2 border-transparent px-[0.1rem] text-muted no-underline hover:text-text aria-[current=true]:font-semibold aria-[current=true]:text-text"
@@ -336,20 +335,21 @@
       </div>
     {:else}
       <!--
-        The converter, then the prompt, error or results, in the first column. The side column starts level with the
-        converter, so it leaves no gap beside it. The converter stays mounted while a search loads or fails.
+        The instant answer, then the prompt, error or results, in the first column. The side column starts level with
+        the card, so it leaves no gap beside it. The card stays mounted while a search loads or fails.
       -->
       <div
         class={[
           'grid gap-6 min-[66rem]:has-[aside]:grid-cols-[minmax(0,46rem)_minmax(0,22rem)] min-[66rem]:has-[aside]:justify-between',
-          // A tall side column grows the second row, not the converter's.
-          conversion && 'min-[66rem]:has-[aside]:grid-rows-[auto_1fr]',
+          // A tall side column grows the second row, not the card's.
+          instant && 'min-[66rem]:has-[aside]:grid-rows-[auto_1fr]',
         ]}
       >
-        {#if conversion}
+        {#if instant}
+          {@const Card = instant.answer.component}
           <div class="max-w-184 min-w-0 max-[66rem]:order-first min-[66rem]:col-start-1">
-            {#key `${conversion.amount} ${conversion.from} ${conversion.to}`}
-              <CurrencyCard {conversion} />
+            {#key `${instant.answer.id} ${instant.answer.key(instant.match)}`}
+              <Card match={instant.match} />
             {/key}
           </div>
         {/if}
@@ -382,8 +382,9 @@
               ? route.ships
               : 'any'}
           {@const visible = response.results.filter((result) => shipsFrom(result, ships))}
-          <!-- The converter replaces SearXNG's own one-line conversion. -->
-          {@const answers = conversion ? response.answers.filter((answer) => answer.engine !== 'currency') : response.answers}
+          <!-- The card replaces SearXNG's own one-line answer. -->
+          {@const hidden = instant?.answer.hidesEngines ?? []}
+          {@const answers = response.answers.filter((answer) => !hidden.includes(answer.engine))}
           <!-- Each response is drawn afresh, so its results rise in even when they match the last ones. -->
           {#key response}
             <div class={['min-w-0 min-[66rem]:col-start-1', !isImages && 'max-w-184']}>
@@ -438,7 +439,7 @@
               <aside
                 class={[
                   'rise-in flex min-w-0 flex-col gap-8 max-[66rem]:contents min-[66rem]:col-start-2 min-[66rem]:row-start-1',
-                  conversion && 'min-[66rem]:row-span-2',
+                  instant && 'min-[66rem]:row-span-2',
                 ]}
               >
                 {#if summarize}
