@@ -10,6 +10,7 @@ import type { Component } from 'svelte';
 import { calculatorAnswer } from './calculator-answer';
 import { colorAnswer } from './color-answer';
 import { currencyAnswer } from './currency-answer';
+import { timezoneAnswer } from './timezone-answer';
 
 export interface InstantContext {
   // Whether the server proxies exchange rates at /fx.
@@ -32,6 +33,7 @@ export interface InstantAnswer<T = unknown> {
 // Tried in order, and the first match wins.
 export const INSTANT_ANSWERS: InstantAnswer<any>[] = [
   currencyAnswer,
+  timezoneAnswer,
   calculatorAnswer,
   colorAnswer,
 ];
