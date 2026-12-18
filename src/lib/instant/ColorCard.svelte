@@ -97,6 +97,12 @@
     'h-3 w-full cursor-pointer appearance-none rounded-full border border-line-strong [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-text [&::-moz-range-thumb]:bg-surface [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-text [&::-webkit-slider-thumb]:bg-surface';
   // Shows through a see-through colour.
   const checks = 'bg-[repeating-conic-gradient(var(--line-strong)_0_25%,transparent_0_50%)] bg-size-[16px_16px]';
+  // The opacity track fades the colour in over finer checks: two rows of 5px squares fill the track's 10px inside
+  // its border, so no square is cut in half.
+  const opacityTrack = $derived(
+    `linear-gradient(to right, ${formatRgb(rgb, 0)}, ${formatRgb(rgb)}), ` +
+      'repeating-conic-gradient(var(--line-strong) 0 25%, transparent 0 50%)',
+  );
 </script>
 
 <section class="appear mb-8" aria-label="Colour picker">
@@ -144,7 +150,9 @@
     <label class="flex items-center gap-3">
       <span class="w-20">Opacity</span>
       <input
-        class={[range, checks]}
+        class={range}
+        style:background-image={opacityTrack}
+        style:background-size="100% 100%, 10px 10px"
         type="range"
         min="0"
         max="100"
