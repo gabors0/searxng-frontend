@@ -8,5 +8,5 @@ export const calculatorAnswer: InstantAnswer<Calculation> = {
   match: parseCalculation,
   component: CalculatorCard,
   key: ({ expression }) => expression,
-  hidesEngines: ['calculator'],
+  hidesEngines: ['calculator', 'plugin: calculator'],
 };

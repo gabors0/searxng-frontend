@@ -169,6 +169,6 @@ describe('calculator instant answer', () => {
       answer: calculatorAnswer,
       match: { expression: '2+2' },
     });
-    expect(calculatorAnswer.hidesEngines).toEqual(['calculator']);
+    expect(calculatorAnswer.hidesEngines).toEqual(['calculator', 'plugin: calculator']);
   });
 });
