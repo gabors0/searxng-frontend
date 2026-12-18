@@ -195,6 +195,23 @@ describe('currency conversion manual search', () => {
   });
 });
 
+describe('instant answers', () => {
+  it('rolls again when the same query is searched again', async () => {
+    open('/?q=flip+a+coin');
+    await settle();
+    const card = () => document.querySelector('[aria-label="Coin flip"]')!;
+    expect(card().querySelector('.flip')).toBeNull();
+
+    document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await settle();
+
+    // The coin turns over even when it lands the same way up, and the web still isn't searched.
+    expect(card().querySelector('.flip')?.textContent).toMatch(/^(?:Heads|Tails)$/);
+    expect(location.search).toBe('?q=flip+a+coin');
+    expect(requests.some((url) => url.startsWith('/api/search'))).toBe(false);
+  });
+});
+
 describe('home currency', () => {
   afterEach(() => setHomeCountry(''));
 

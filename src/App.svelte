@@ -349,7 +349,7 @@
           {@const Card = instant.answer.component}
           <div class="max-w-184 min-w-0 max-[66rem]:order-first min-[66rem]:col-start-1">
             {#key `${instant.answer.id} ${instant.answer.key(instant.match)}`}
-              <Card match={instant.match} />
+              <Card match={instant.match} repeat={attempt} />
             {/key}
           </div>
         {/if}

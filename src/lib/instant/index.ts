@@ -25,7 +25,8 @@ export interface InstantAnswer<T = unknown> {
   id: string;
   // null leaves the query to the next entry, and in the end to the web search.
   match(query: string, ctx: InstantContext): T | null;
-  component: Component<{ match: T }>;
+  // repeat counts searches for the same query again, which a card may take as a request to redo its answer.
+  component: Component<{ match: T; repeat?: number }>;
   // A new key remounts the card, so it starts afresh from the new query.
   key(match: T): string;
   // SearXNG answer engines this card replaces.

@@ -18,10 +18,15 @@
   import SectionTitle from '../SectionTitle.svelte';
 
   // The search's request, which the controls start from. Editing them redraws in place without a new search.
-  let { match }: { match: RandomMatch } = $props();
+  // repeat goes up when the same query is searched again, as pressing Enter in the search box does.
+  let { match, repeat = 0 }: { match: RandomMatch; repeat?: number } = $props();
 
-  // Each roll is a new round; the results below are drawn again when it or their settings change.
-  let round = $state(0);
+  // Each roll is a new round, from Again or from searching again; the results below are drawn again when it or
+  // their settings change.
+  let rerolls = $state(0);
+  // svelte-ignore state_referenced_locally
+  const firstRepeat = repeat;
+  const round = $derived(rerolls + repeat - firstRepeat);
 
   // svelte-ignore state_referenced_locally
   let count = $state<number | null>(match.mode === 'dice' ? match.count : 1);
@@ -103,7 +108,7 @@
   );
 
   function again() {
-    round++;
+    rerolls++;
   }
 
   // Space and Enter re-roll from the card itself, and Enter from a typed field. Buttons and checkboxes keep
@@ -149,13 +154,16 @@
     <!-- Replaced each round, so that a repeat of the last result is still announced. -->
     {#key round}
       {#if match.mode === 'coin'}
-        <p class="font-serif text-[2rem]/tight">{coin}</p>
+        <p class="font-serif text-[2rem]/tight"><span class={[round > 0 && 'flip']}>{coin}</span></p>
       {:else if match.mode === 'letter'}
-        <p class="font-serif text-[2rem]/tight">{letter}</p>
+        <p class={['font-serif text-[2rem]/tight', round > 0 && 'reroll']}>{letter}</p>
       {:else if match.mode === 'dice'}
         {#if roll}
-          <p class="font-serif text-[2rem]/tight">{roll.total}</p>
-          <ul class="mt-2 flex max-h-40 flex-wrap items-center gap-2 overflow-y-auto" aria-label="Each die">
+          <p class={['font-serif text-[2rem]/tight', round > 0 && 'reroll']}>{roll.total}</p>
+          <ul
+            class={['mt-2 flex max-h-40 flex-wrap items-center gap-2 overflow-y-auto', round > 0 && 'tumble']}
+            aria-label="Each die"
+          >
             {#each roll.faces as face, i (i)}
               <li class="min-w-9 rounded-lg border border-line-strong px-2 py-1 text-center font-mono">{face}</li>
             {/each}
@@ -170,24 +178,24 @@
         {/if}
       {:else if match.mode === 'number'}
         {#if number !== null}
-          <p class="font-serif text-[2rem]/tight wrap-anywhere">{number}</p>
+          <p class={['font-serif text-[2rem]/tight wrap-anywhere', round > 0 && 'reroll']}>{number}</p>
         {:else}
           <p class="text-danger">Type a smallest and a largest number, not too far apart.</p>
         {/if}
       {:else if match.mode === 'password'}
         {#if password}
-          <p class="font-mono text-2xl wrap-anywhere">{password}</p>
+          <p class={['font-mono text-2xl wrap-anywhere', round > 0 && 'reroll']}>{password}</p>
         {:else}
           <p class="text-danger">Pick at least one kind of character.</p>
         {/if}
       {:else if match.mode === 'uuid'}
-        <ul class={['font-mono wrap-anywhere', uuidCount === 1 ? 'text-2xl' : 'text-base']}>
+        <ul class={['font-mono wrap-anywhere', uuidCount === 1 ? 'text-2xl' : 'text-base', round > 0 && 'reroll']}>
           {#each uuids as id (id)}
             <li>{id}</li>
           {/each}
         </ul>
       {:else if paragraphs.length}
-        <div class="flex max-h-96 flex-col gap-3 overflow-y-auto font-serif text-lg">
+        <div class={['flex max-h-96 flex-col gap-3 overflow-y-auto font-serif text-lg', round > 0 && 'reroll']}>
           {#each paragraphs as paragraph, i (i)}
             <p>{paragraph}</p>
           {/each}
