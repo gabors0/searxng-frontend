@@ -22,15 +22,22 @@ const ABBREVIATIONS: Record<string, string> = {
   aest: 'Australia/Sydney', aedt: 'Australia/Sydney', est: 'America/New_York', edt: 'America/New_York',
   cst: 'America/Chicago', cdt: 'America/Chicago', mst: 'America/Denver', pst: 'America/Los_Angeles',
   pdt: 'America/Los_Angeles', akst: 'America/Anchorage', hst: 'Pacific/Honolulu',
+  // The US zones without the standard or daylight letter, as people usually write them: "4am et".
+  et: 'America/New_York', ct: 'America/Chicago', mt: 'America/Denver', pt: 'America/Los_Angeles',
+  mdt: 'America/Denver', akdt: 'America/Anchorage', eest: 'Europe/Athens', msk: 'Europe/Moscow',
+  sast: 'Africa/Johannesburg', pkt: 'Asia/Karachi', ict: 'Asia/Bangkok', wib: 'Asia/Jakarta',
+  sgt: 'Asia/Singapore', hkt: 'Asia/Hong_Kong', pht: 'Asia/Manila', awst: 'Australia/Perth',
+  acst: 'Australia/Adelaide', acdt: 'Australia/Adelaide', aet: 'Australia/Sydney', nzt: 'Pacific/Auckland',
+  nzst: 'Pacific/Auckland', nzdt: 'Pacific/Auckland', brt: 'America/Sao_Paulo',
 };
 
 // Big cities that name no zone, the newer spellings of some that do, and countries with a single zone.
 const ALIASES: Record<string, string> = Object.fromEntries(
   Object.entries({
-    'America/New_York': 'nyc,boston,washington,washington dc,miami,atlanta,philadelphia',
-    'America/Chicago': 'houston,dallas,austin',
-    'America/Denver': 'salt lake city',
-    'America/Los_Angeles': 'san francisco,sf,seattle,san diego,las vegas,portland',
+    'America/New_York': 'nyc,boston,washington,washington dc,miami,atlanta,philadelphia,eastern',
+    'America/Chicago': 'houston,dallas,austin,central',
+    'America/Denver': 'salt lake city,mountain',
+    'America/Los_Angeles': 'san francisco,sf,seattle,san diego,las vegas,portland,pacific',
     'America/Toronto': 'ottawa,montreal',
     'America/Sao_Paulo': 'rio,rio de janeiro,brasilia',
     'America/Argentina/Buenos_Aires': 'buenos aires',

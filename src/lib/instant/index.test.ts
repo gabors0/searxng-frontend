@@ -12,6 +12,7 @@ describe('instant answer routing', () => {
     ['€50 in usd', 'currency'],
     ['time in tokyo', 'timezone'],
     ['3pm est to cet', 'timezone'],
+    ['4am et to cet', 'timezone'],
     ['5 km to miles', 'units'],
     ['100°F to °C', 'units'],
     ['1 gb to mb', 'units'],

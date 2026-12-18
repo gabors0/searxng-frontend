@@ -24,6 +24,8 @@ describe('parseTimeQuery', () => {
       ['uk time', 'UK'],
       ['time in utc+5:30', 'UTC+5:30'],
       ['ist time', 'IST'],
+      ['et time', 'ET'],
+      ['pacific time', 'Pacific'],
     ] as const) {
       expect(read(q), q).toEqual(['Local time', place, null]);
     }
@@ -45,6 +47,10 @@ describe('parseTimeQuery', () => {
       ['12:15pm gmt -> jst', 'GMT', 'JST', 12 * 60 + 15],
       ['convert 5 p.m. tokyo time to london time', 'Tokyo', 'London', 17 * 60],
       ['noon paris in mumbai', 'Paris', 'Mumbai', 720],
+      ['4am et to cet', 'ET', 'CET', 4 * 60],
+      ['4 am pt to ct', 'PT', 'CT', 4 * 60],
+      ['9am eastern time to pacific time', 'Eastern', 'Pacific', 9 * 60],
+      ['6pm sgt to nzdt', 'SGT', 'NZDT', 18 * 60],
     ] as const) {
       expect(read(q), q).toEqual([from, to, time]);
     }
@@ -78,6 +84,9 @@ describe('parseTimeQuery', () => {
       '3:16 john to luke',
       'time in constructor',
       'london to paris',
+      'et al',
+      'pacific ocean',
+      'eat time',
       '',
     ]) {
       expect(parseTimeQuery(q), q).toBeNull();
